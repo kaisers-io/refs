@@ -30,7 +30,9 @@ all. So on git 2.54 and later `refs` also reads every hook label from the config
 every include it names — conditional includes too, whether or not their condition holds yet,
 because `hasconfig:remote.*.url` is decided by the repository being cloned — and passes
 `hook.<label>.enabled=false` for each. If it cannot read the whole include graph, or an include
-lies inside the checkout the command writes, it refuses to start git. Filters stay enabled:
+lies inside the checkout the command writes, it refuses to start git. A checkout `refs` clones
+gets nothing from git's init template — no configuration, hooks, filters or ignore rules — because
+the clone passes an empty `--template=`. Filters from the user's own configuration stay enabled:
 turning one off changes what a checkout contains. The residue — filters — is what
 `refs doctor`'s `git-exec-surfaces` check reports, and what `refs add` repeats as a warning
 before it clones.

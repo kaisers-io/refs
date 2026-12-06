@@ -1,4 +1,4 @@
-import { chmod, mkdtemp, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
 import { cloneRepo, syncRef } from '../../src/git/repo.ts';
 import { describe, expect, it } from 'vitest';
 import type { Runner } from '../../src/proc/runner.ts';
@@ -226,6 +226,28 @@ describe.skipIf((await gitMinor()) < CONFIGURED_HOOKS_MINOR)(
         ran.push(await exists(scene.marker));
       });
       expect(ran).toStrictEqual([false, true]);
+    });
+  },
+);
+
+// The init template's `config` becomes the new repository's own config during the clone, so no
+// listing taken before the clone can see a hook it defines. refs clones without the template.
+describe.skipIf((await gitMinor()) < CONFIGURED_HOOKS_MINOR)(
+  'a configured hook in the init template',
+  SUITE_OPTS,
+  () => {
+    it('never runs during refs clone and sync', async () => {
+      expect.hasAssertions();
+      const scene = await scenario();
+      const template = await mkdtemp(join(tmpdir(), 'refs-template-'));
+      await writeFile(join(template, 'config'), COLLIDING);
+      // git writes the path itself: a native Windows path is not valid config syntax verbatim.
+      const settings = join(template, 'settings');
+      await git(template, ['config', '--file', settings, 'init.templateDir', template]);
+      await withGlobalConfig(await readFile(settings, 'utf8'), async () => {
+        await cloneThenUpdate(scene);
+      });
+      await expect(exists(scene.marker)).resolves.toBe(false);
     });
   },
 );
