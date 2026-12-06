@@ -9,29 +9,42 @@ const PACKAGES_HEADER_PATTERN = /^packages:\s*(?:#.*)?$/u;
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-// Parse package.json workspaces field (array or {packages: []})
-const parseNpmWorkspaces = (workspacesField: unknown): string[] => {
+/** One declared pattern, with WHERE the repository declared it.
+ *
+ * The pattern is checkout text — any string, of any length, newlines included — so a diagnostic
+ * about it names the locator instead of quoting it. In package.json that is the entry's 0-based
+ * position in the repository's own list, counting entries the scanner skips
+ * (`package.json workspaces[1]`); in pnpm-workspace.yaml it is the 1-based source line
+ * (`pnpm-workspace.yaml:5`), because a line parser cannot know YAML's own list index. */
+type DeclaredPattern = { locator: string; pattern: string };
+
+// The list the `workspaces` field declares — an array, or `{packages: []}` — and its path.
+const npmWorkspaceList = (workspacesField: unknown): { items: unknown[]; path: string } => {
   if (Array.isArray(workspacesField)) {
-    return workspacesField.filter((item): item is string => typeof item === 'string');
+    return { items: workspacesField, path: 'workspaces' };
   }
-
-  if (!isPlainObject(workspacesField)) {
-    return [];
-  }
-
-  const { packages } = workspacesField;
-  if (!Array.isArray(packages)) {
-    return [];
-  }
-
-  return packages.filter((item): item is string => typeof item === 'string');
+  const packages = isPlainObject(workspacesField) ? workspacesField['packages'] : undefined;
+  return { items: Array.isArray(packages) ? packages : [], path: 'workspaces.packages' };
 };
+
+// Parse package.json workspaces field (array or {packages: []})
+const parseNpmWorkspaceEntries = (workspacesField: unknown): DeclaredPattern[] => {
+  const { items, path } = npmWorkspaceList(workspacesField);
+  return items.flatMap((item, index) =>
+    typeof item === 'string' ? [{ locator: `package.json ${path}[${index}]`, pattern: item }] : [],
+  );
+};
+
+const parseNpmWorkspaces = (workspacesField: unknown): string[] =>
+  parseNpmWorkspaceEntries(workspacesField).map((entry) => entry.pattern);
 
 // Sentinel deliberately distinct from every possible pattern string — a list item literally
 // named "end-of-section" must still be collected, never misread as the section ending.
 const END_OF_SECTION = Symbol('end-of-section');
 
 const NO_HEADER_FOUND = -1;
+// The header's 0-based index, plus one for the line after it, plus one to count from 1.
+const FIRST_SECTION_LINE_FROM_HEADER_INDEX = 2;
 
 // Classifies one line inside the `packages:` section: END_OF_SECTION for a non-list `key:` line,
 // the trimmed pattern for a list item, or `undefined` for a line to skip (blank lines, comments,
@@ -59,31 +72,38 @@ const consumeSectionLine = (line: string): string | typeof END_OF_SECTION | unde
 };
 
 // Collects the patterns from the lines after the `packages:` header, stopping at the line that
-// ends the section.
-const collectSectionPatterns = (sectionLines: string[]): string[] => {
-  const patterns: string[] = [];
-  for (const line of sectionLines) {
+// ends the section. `firstLine` is the 1-based source line of the first of them, which is what a
+// locator names.
+const collectSectionPatterns = (sectionLines: string[], firstLine: number): DeclaredPattern[] => {
+  const patterns: DeclaredPattern[] = [];
+  for (const [offset, line] of sectionLines.entries()) {
     const consumed = consumeSectionLine(line);
     if (consumed === END_OF_SECTION) {
       break;
     }
     if (consumed !== undefined) {
-      patterns.push(consumed);
+      patterns.push({ locator: `pnpm-workspace.yaml:${firstLine + offset}`, pattern: consumed });
     }
   }
   return patterns;
 };
 
 // Build list of patterns in packages section
-const collectPnpmPatterns = (lines: string[]): string[] => {
+const collectPnpmPatternEntries = (lines: string[]): DeclaredPattern[] => {
   // Tested against the untrimmed line so only a column-0 `packages:` key opens the
   // section; an indented `packages:` (e.g. nested under `catalog:`) must not.
   const headerIndex = lines.findIndex((line) => PACKAGES_HEADER_PATTERN.test(line));
   if (headerIndex === NO_HEADER_FOUND) {
     return [];
   }
-  return collectSectionPatterns(lines.slice(headerIndex + 1));
+  return collectSectionPatterns(
+    lines.slice(headerIndex + 1),
+    headerIndex + FIRST_SECTION_LINE_FROM_HEADER_INDEX,
+  );
 };
+
+const collectPnpmPatterns = (lines: string[]): string[] =>
+  collectPnpmPatternEntries(lines).map((entry) => entry.pattern);
 
 // Extract name field from package data
 const extractPackageName = (data: Record<string, unknown>): string | undefined => {
@@ -126,8 +146,11 @@ const MALFORMED_MANIFEST_REASON = 'manifest could not be read or interpreted';
 
 export {
   MALFORMED_MANIFEST_REASON,
+  collectPnpmPatternEntries,
   collectPnpmPatterns,
   extractPackageName,
   extractPackageVersion,
+  parseNpmWorkspaceEntries,
   parseNpmWorkspaces,
 };
+export type { DeclaredPattern };

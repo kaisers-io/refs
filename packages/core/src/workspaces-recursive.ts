@@ -60,14 +60,15 @@ type Walk = PatternPlan & {
   couldHold: (path: string) => boolean;
   diagnostics: WorkspaceDiagnostic[];
   dirs: string[];
-  pattern: string;
+  /** Where the pattern is declared — what a diagnostic names instead of the pattern's text. */
+  locator: string;
   repoDir: string;
   /** Whether the pattern selects the package AT this path. */
   selects: (path: string) => boolean;
 };
 
 const exhausted = (walk: Walk, path: string): void => {
-  walk.diagnostics.push({ kind: 'scan_budget_exhausted', path, pattern: walk.pattern });
+  walk.diagnostics.push({ kind: 'scan_budget_exhausted', locator: walk.locator, path });
 };
 
 /** One directory's own verdict: does the pattern select it, and if so, is there a package here? */
@@ -218,14 +219,18 @@ const descendAll = async (
  * in full, and the manifest probe's own refusals turn that into a list of complaints about paths
  * that are not in the repository — or into silence, when the target holds no manifests at all.
  * The single-level expander has applied the same guard since it was written. */
-const baseFault = async (repoDir: string, baseDir: string): Promise<ExpandResult | undefined> => {
+const baseFault = async (
+  repoDir: string,
+  baseDir: string,
+  locator: string,
+): Promise<ExpandResult | undefined> => {
   const located = await resolveInside(repoDir, join(repoDir, baseDir));
   if (located.kind === 'inside') {
     return undefined;
   }
   return located.kind === 'missing'
     ? { diagnostics: [], dirs: [] }
-    : { diagnostics: [{ kind: 'workspace_dir_unreadable', path: baseDir }], dirs: [] };
+    : { diagnostics: [{ kind: 'workspace_dir_unreadable', locator }], dirs: [] };
 };
 
 /** Two matchers, for two different questions.
@@ -246,9 +251,9 @@ const baseFault = async (repoDir: string, baseDir: string): Promise<ExpandResult
 const expandRecursive = async (
   repoDir: string,
   plan: { baseDir: string; pattern: string },
-  context: { budget: ScanBudget; excluded: ExcludedDirs },
+  context: { budget: ScanBudget; excluded: ExcludedDirs; locator: string },
 ): Promise<ExpandResult> => {
-  const fault = await baseFault(repoDir, plan.baseDir);
+  const fault = await baseFault(repoDir, plan.baseDir, context.locator);
   if (fault !== undefined) {
     return fault;
   }
@@ -257,7 +262,7 @@ const expandRecursive = async (
     budget: context.budget,
     diagnostics: [],
     dirs: [],
-    pattern: plan.pattern,
+    locator: context.locator,
     repoDir,
   };
   await walkDir(walk, { depth: 1, relPath: plan.baseDir }, context.excluded);

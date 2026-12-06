@@ -29,18 +29,25 @@ type PackageManifestInfo = {
 // an agent to fill the gaps, but a consumer that DIFFS a scan against config cannot then tell a
 // transient read error from "every package was removed". These diagnostics are that missing
 // distinction.
+/** Where a fault is. `path` is always a path refs OBSERVED on disk. When the place that failed was
+ * built from the declaration instead — a base directory, a literal directory, a literal suffix
+ * after a wildcard — a failed lookup establishes nothing about that name, which is checkout text,
+ * so the diagnostic names the declaration's `locator`, plus the deepest directory refs did observe
+ * when there is one. */
+type Place = { path: string } | { locator: string; path?: string };
+
 type WorkspaceDiagnostic =
   // A directory entry that WOULD have been a package candidate but was never inspected, because
   // candidate selection cannot see it: `readdir` uses lstat semantics, so a symlinked directory
   // is not `isDirectory()` and never becomes a candidate. Reported rather than skipped silently
   // — a scan that omits a possible package is not complete, and callers now draw conclusions
   // ("this package is gone", "this is its one new home") from completeness.
-  | { kind: 'candidate_not_inspected'; path: string }
+  | ({ kind: 'candidate_not_inspected' } & Place)
   // A candidate directory declared no usable `name`. Not a read failure: the manifest was read
   // fine, it just is not a package. Distinct from `manifest_unreadable` so nobody is told
   // something failed when nothing did.
   | { kind: 'manifest_missing_name'; path: string }
-  | { kind: 'manifest_unreadable'; path: string }
+  | ({ kind: 'manifest_unreadable' } & Place)
   | { kind: 'no_workspace_declaration' }
   // The declaration file is there and names workspaces, but nothing usable came out of it. The
   // pnpm reader is a line parser, not a YAML parser, so valid flow style (`packages: ["a/*"]`)
@@ -50,9 +57,12 @@ type WorkspaceDiagnostic =
   // A recursive pattern (`packages/**/*`) whose walk hit one of the scan's budgets before it ran
   // out of directories. Reaching the budget is not itself a failure; leaving a subtree that could
   // still have matched unwalked is, which is the only condition this is reported under.
-  | { kind: 'scan_budget_exhausted'; path: string; pattern: string }
-  | { kind: 'unsupported_pattern'; pattern: string }
-  | { kind: 'workspace_dir_unreadable'; path: string }
+  //
+  // Both pattern kinds carry a LOCATOR (`package.json workspaces[1]`), never the pattern: a declared
+  // pattern is checkout text of any length, and these diagnostics end up in refs' own sentences.
+  | { kind: 'scan_budget_exhausted'; locator: string; path: string }
+  | { kind: 'unsupported_pattern'; locator: string }
+  | ({ kind: 'workspace_dir_unreadable' } & Place)
   | { kind: 'workspace_file_unreadable'; file: string };
 
 type WorkspaceScan = {
@@ -172,16 +182,10 @@ const compareCodepoint = (left: string, right: string): number => {
 // Stable identity per diagnostic: kind first (groups related failures), then whichever field
 // names the thing that failed.
 const diagnosticSortKey = (diagnostic: WorkspaceDiagnostic): string => {
-  if ('path' in diagnostic) {
-    return `${diagnostic.kind} ${diagnostic.path}`;
-  }
-  if ('file' in diagnostic) {
-    return `${diagnostic.kind} ${diagnostic.file}`;
-  }
-  if ('pattern' in diagnostic) {
-    return `${diagnostic.kind} ${diagnostic.pattern}`;
-  }
-  return diagnostic.kind;
+  const fields: { file?: string; kind: string; locator?: string; path?: string } = diagnostic;
+  return [diagnostic.kind, fields.path, fields.locator, fields.file]
+    .filter((field) => field !== undefined)
+    .join(' ');
 };
 
 /** Deterministic diagnostic order. Candidate diagnostics otherwise inherit `readdir` order,
@@ -200,4 +204,4 @@ export {
   sortDiagnostics,
   toWorkspacePackage,
 };
-export type { PackageManifestInfo, WorkspaceDiagnostic, WorkspacePackage, WorkspaceScan };
+export type { PackageManifestInfo, Place, WorkspaceDiagnostic, WorkspacePackage, WorkspaceScan };

@@ -32,7 +32,7 @@ what you'll edit and eventually pass back via `--proposal`.
 
 **Read the `warnings` array before you compose the proposal.** One of them says that detection
 could not fully inspect the repository's declared workspaces — `workspace detection could not
-fully inspect the declared workspaces (packages/**: unsupported_pattern)`. It fires for an
+fully inspect the declared workspaces (package.json workspaces[1]: unsupported_pattern)`. It fires for an
 unexpandable pattern, an unreadable member manifest, or a candidate directory that could not be
 inspected. When it appears, `packages` may be short, and a thin `packages` record is NOT evidence
 the repository has no more: a detected root makes even a memberless result look complete. Read

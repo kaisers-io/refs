@@ -65,7 +65,7 @@ describe('refs add --dry-run: a workspace declaration detection could not read',
           expect(Object.keys(envelope.data.packages)).toStrictEqual(['fixture-root']);
           expect(detectionWarnings(envelope)).toStrictEqual([
             'workspace detection could not fully inspect the declared workspaces ' +
-              '(packages/{a,b}: unsupported_pattern) — members may be missing from the detected ' +
+              '(package.json workspaces[0]: unsupported_pattern) — members may be missing from the detected ' +
               "packages; the repository's own workspace declaration is what settles it",
           ]);
         }),

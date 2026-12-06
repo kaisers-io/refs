@@ -34,6 +34,7 @@ const walkWith = (
     {
       budget: options.budget,
       excluded: excludedDirsFor(negations.map((negation) => `!${negation}`)),
+      locator: 'package.json workspaces[0]',
     },
   );
 };

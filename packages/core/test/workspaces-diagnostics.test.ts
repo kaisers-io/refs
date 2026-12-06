@@ -156,7 +156,7 @@ describe('incomplete expansion', () => {
     const scan = await detectWorkspacePackagesDetailed(repo);
     expect(scan.packages).toStrictEqual([{ name: '@mono/a', path: 'packages/a' }]);
     expect(scan.diagnostics).toStrictEqual([
-      { kind: 'unsupported_pattern', pattern: 'libs/{a,b}' },
+      { kind: 'unsupported_pattern', locator: 'package.json workspaces[1]' },
     ]);
     // A package could be hiding behind the ignored pattern, so the scan is not complete.
     expect(scanIsReliable(scan)).toBe(false);
