@@ -7,9 +7,10 @@ import {
   validationError,
   zRefKey,
 } from '@kaisers-io/refs-core';
+import { addDryRunCommand, resolveCommand, shellQuote } from '../shell-quote.ts';
 import { packageWithin, segmentPrefixes } from './resolve-route-package.ts';
+import { displaySafe } from '../output.ts';
 import { matchRefKey } from './list.ts';
-import { shellQuote } from '../shell-quote.ts';
 
 // Turning one query string into the ref (and, where applicable, the package inside it) it denotes.
 // Split out of `resolve.ts`, which was carrying this four-step precedence alongside everything else
@@ -52,8 +53,17 @@ const notFoundMessage = (query: string): string =>
   `no registered package or ref matches '${query}' — this does not establish that the ` +
   `repository is untracked; it may be registered under a different identifier. Run: refs list --json`;
 
-const refNotRegisteredMessage = (key: RefKey): string =>
-  `ref '${key}' is not in the active refs configuration — to track it: refs add <url>`;
+// The url is printed only through `addDryRunCommand`, which withholds it when it carries
+// credentials; otherwise the remedy names what to pass rather than a `<url>` placeholder a shell
+// would read as a redirection.
+const refNotRegisteredMessage = (key: RefKey, url: string): string => {
+  const command = addDryRunCommand(url);
+  const remedy =
+    command === undefined
+      ? 'to track it, pass its repository url to refs add'
+      : `to track it: ${command}`;
+  return `ref '${key}' is not in the active refs configuration — ${remedy}`;
+};
 
 // `--ref` takes a full key or a unique suffix of one, so a miss says the identifier did not
 // resolve — never that the repository is absent. It names the shapes that DO work instead of
@@ -79,7 +89,7 @@ const looksLikeGitUrl = (query: string): boolean =>
 
 const notCanonicalizableMessage =
   'query looks like a git url but is not a supported form — check the url (credentials are ' +
-  'never accepted) or run: refs resolve <package|ref-suffix>';
+  'never accepted), or resolve a package name or ref suffix instead';
 
 // Step 1: does `query` parse as a git url at all? A throw here means "not a git url" (any reason —
 // unsupported scheme, an unrelated bare word) and simply falls through to step 2; only a URL that
@@ -119,9 +129,8 @@ const tryUrlRoute = (
     return { key: canonical.key };
   }
   // A canonical git url names one ref and nothing else, so this genuinely IS "that ref is not
-  // configured" — the only miss in this file where suggesting `refs add` is sound. The key is
-  // named rather than the raw query: a url can carry credentials, the canonical key cannot.
-  throw notFoundError(refNotRegisteredMessage(canonical.key), 'ref_not_registered');
+  // configured" — the only miss in this file where suggesting `refs add` is sound.
+  throw notFoundError(refNotRegisteredMessage(canonical.key, query), 'ref_not_registered');
 };
 
 type PackageEntryMatch = {
@@ -151,11 +160,19 @@ const packageMatchesFor = (config: Config, name: string): PackageEntryMatch[] =>
 // directory, which is the exact guesswork `resolve` exists to remove.
 // `pick` is passed rather than taken off `keys`, so the message cannot be built without one — the
 // caller already has it in hand, and a `?? ''` here would be a fallback no test could reach.
-const ambiguousPackageMessage = (name: string, keys: readonly RefKey[], pick: RefKey): string =>
-  `package '${name}' is registered by more than one ref: ${keys.join(', ')} — pick one with: ` +
-  // A real key, not a `<ref>` placeholder: a shell reads `<ref>` as an input redirection, so the
-  // line could not run as printed.
-  `refs resolve ${shellQuote(name)} --ref ${shellQuote(pick)}`;
+//
+// The command goes through `resolveCommand` (a real key rather than a `<ref>` placeholder, `--ref=`
+// attached and `--` before a name beginning with `-`), which withholds it when a value cannot be
+// printed; the message then ends in prose. `--json` is printed in it, ahead of any `--`: an agent
+// appends `--json` to a command it is given, and after a `--` that is one positional too many.
+// The prose values are neutralised here, because a message keeps its own line breaks and a name
+// from a manifest could otherwise add one.
+const ambiguousPackageMessage = (name: string, keys: readonly RefKey[], pick: RefKey): string => {
+  const command = resolveCommand(['--json', ['--ref', pick]], [name]);
+  const listed = keys.map((key) => displaySafe(key)).join(', ');
+  const remedy = command === undefined ? 'pick one with --ref' : `pick one with: ${command}`;
+  return `package '${displaySafe(name)}' is registered by more than one ref: ${listed} — ${remedy}`;
+};
 
 // Step 2/3 shared lookup: the sole ref registering `name`. Resolve's whole purpose is unambiguous
 // agent routing, so more than one candidate is a routing ambiguity — this throws `usageError`

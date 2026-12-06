@@ -43,7 +43,7 @@ const HTTP_STATUS_OK = 200;
 
 const noUsableRepositoryError = (pkgName: string): Error =>
   notFoundError(
-    `package '${pkgName}' has no usable repository field — find the repository and run: refs add <git-url>`,
+    `package '${pkgName}' has no usable repository field — find its repository url and pass that to refs add instead`,
   );
 
 // `@scope/pkg` → `pkg`; unscoped names contain no `/`. Validation caps names at one slash.
@@ -162,7 +162,7 @@ const fetchPackument = async (fetcher: Fetcher, pkgName: string): Promise<NpmPac
 };
 
 // Unsupported url forms (e.g. the `github:` shorthand) are treated exactly like a missing
-// repository field: fail with a not_found that points the user at `refs add <git-url>`.
+// repository field: fail with a not_found that points the user at `refs add`.
 const canonicalizeRepository = (
   repositoryUrl: string,
   pkgName: string,

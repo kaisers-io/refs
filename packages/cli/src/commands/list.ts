@@ -104,7 +104,7 @@ const runList = async (
   return listItems({ config, home, includePackages, now, state });
 };
 
-const NO_REFS_LINE = 'no refs configured — run: refs add <source>';
+const NO_REFS_LINE = 'no refs configured — to track a repository, see: refs add --help';
 
 const linesFor = (item: ListItem, now: number): string[] => [
   `ref: ${item.key}`,

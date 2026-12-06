@@ -36,7 +36,7 @@ type AddOutcome = {
 
 const dryRunHuman = (key: string, dest: string): string[] => [
   `refs add: dry-run proposal ready for '${key}' (checkout: ${dest})`,
-  'next: review the proposal, then run refs add --proposal <file> to finalize',
+  'next: review the proposal, then pass it to refs add --proposal (a file, or - for stdin) to finalize',
 ];
 
 /** Everything worth saying about one dry-run: what git is configured to run (read before the

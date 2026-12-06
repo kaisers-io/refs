@@ -49,7 +49,7 @@ If the source was `npm:<pkg>` and the package has no usable `repository` field, 
 exits `4` with a message like:
 
 ```
-package '<pkg>' has no usable repository field — find the repository and run: refs add <git-url>
+package '<pkg>' has no usable repository field — find its repository url and pass that to refs add instead
 ```
 
 Don't give up here: research the package yourself (its docs, npm page, GitHub search)

@@ -22,11 +22,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   branch after `refs/remotes/origin/`. `refs sync` likewise resets to the remote-tracking commit
   rather than `origin/<branch>`, which git refuses as ambiguous while such a tag exists. A config
   that recorded `remotes/origin/main` is corrected on the next sync.
+
 - **`refs sync` refuses a default branch git will not accept when it re-clones a missing
   checkout.** The re-clone recorded whatever the repository's `HEAD` named, so a `HEAD` pointing
   at `-x` was written to config and broke every later sync. The ref now fails that sync and its
   configured `default_branch` is kept. `refs add` and the sync of an existing checkout apply the
   same check, with the same message.
+
+- **`refs resolve` prints a remedy for an ambiguous package name that runs as printed.** When two
+  refs register the same name, the suggested `refs resolve` put the name first and unguarded, so a
+  name beginning with `-` was read as an option and the line exited with `unknown option`. It now
+  attaches `--ref=`, ends options with `--` before such a name, and carries `--json` ahead of
+  that `--`, so the line is already in the form an agent runs. A name with a control character in
+  it gets the advice in words instead of a command, and the names and keys in the message are shown
+  with control characters replaced, so a line break in a manifest cannot add a line to it.
+
+- **These recovery messages no longer end in a command with a placeholder in it.** `refs list` on
+  an empty config, `refs resolve` on an untracked or unusable url, `refs add --dry-run`, `refs add
+  npm:` for a package without a repository field, `refs edit` given `--path` outside the package
+  modes, and `refs tag` on a ref or package without a `tag_format` each suggested a line with
+  `<source>`, `<url>`, `<file>`, `<ref>` or `<format>` in it, which a shell reads as an input
+  redirection. `refs resolve` on an untracked url now prints the dry-run for that url; the others
+  say what to pass, or name the `--help` that documents it.
 
 ## [0.19.3] - 2026-11-21
 

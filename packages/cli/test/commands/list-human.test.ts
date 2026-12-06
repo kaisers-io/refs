@@ -74,6 +74,8 @@ describe('listHuman: multiple refs and the empty-config case', () => {
 
   it('keeps its own wording for an empty config', () => {
     expect.hasAssertions();
-    expect(listHuman([], NOW)).toStrictEqual(['no refs configured — run: refs add <source>']);
+    expect(listHuman([], NOW)).toStrictEqual([
+      'no refs configured — to track a repository, see: refs add --help',
+    ]);
   });
 });

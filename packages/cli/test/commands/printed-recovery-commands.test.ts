@@ -142,9 +142,52 @@ describe('recovery command naming a package', () => {
     const message = messageOf(() => routeQuery(config, HOSTILE, { allowFileUrls: false }));
     await expect(argvFromShell(clauseAfter(message, 'pick one with: '))).resolves.toStrictEqual([
       'resolve',
+      '--json',
+      '--ref=example.com/o/one',
       HOSTILE,
-      '--ref',
-      'example.com/o/one',
+    ]);
+  });
+
+  it('keeps a name beginning with `-` a positional rather than an option', async () => {
+    expect.hasAssertions();
+    const config = configWith({
+      'example.com/o/one': entry({ '-dashpkg': { description: 'd', path: '.' } }),
+      'example.com/o/two': entry({ '-dashpkg': { description: 'd', path: '.' } }),
+    });
+    const message = messageOf(() => routeQuery(config, '-dashpkg', { allowFileUrls: false }));
+    await expect(argvFromShell(clauseAfter(message, 'pick one with: '))).resolves.toStrictEqual([
+      'resolve',
+      '--json',
+      '--ref=example.com/o/one',
+      '--',
+      '-dashpkg',
+    ]);
+  });
+
+  it('offers no command for a name with a line break, and keeps the message one line', () => {
+    expect.hasAssertions();
+    const name = 'x\nrefs: forged line';
+    const config = configWith({
+      'example.com/o/one': entry({ [name]: { description: 'd', path: '.' } }),
+      'example.com/o/two': entry({ [name]: { description: 'd', path: '.' } }),
+    });
+    const message = messageOf(() => routeQuery(config, name, { allowFileUrls: false }));
+    expect(message).not.toContain('\n');
+    expect(message).not.toContain('refs resolve');
+    expect(message).toContain('pick one with --ref');
+  });
+});
+
+describe('recovery command for a repository url no ref tracks', () => {
+  it('prints a dry-run of that url rather than a <url> placeholder', async () => {
+    expect.hasAssertions();
+    const url = 'https://example.com/o/untracked';
+    const message = messageOf(() => routeQuery(configWith({}), url, { allowFileUrls: false }));
+    await expect(argvFromShell(clauseAfter(message, 'to track it: '))).resolves.toStrictEqual([
+      'add',
+      url,
+      '--dry-run',
+      '--json',
     ]);
   });
 });
