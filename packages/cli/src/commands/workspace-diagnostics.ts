@@ -10,8 +10,19 @@ import { scanIsReliable } from '@kaisers-io/refs-core';
 
 const OBSTACLE_SEPARATOR = ', ';
 
-/** What a diagnostic is ABOUT — a path for most kinds, a pattern for `unsupported_pattern`, and
- * nothing at all for the one kind that describes the repository rather than a place in it.
+/** A place: a path refs observed, the locator of the declaration that named a place it could not
+ * observe (`package.json workspaces[1]`), or both — the locator says which declaration, the path
+ * how far refs got. Either alone leaves the reader stuck when both exist. */
+const placeLabel = (place: { locator?: string; path?: string }): string | undefined => {
+  if (place.locator === undefined) {
+    return place.path;
+  }
+  return place.path === undefined ? place.locator : `${place.locator} at ${place.path}`;
+};
+
+/** What a diagnostic is ABOUT — a place for most kinds (never a pattern's text, which is checkout
+ * content), a file for the declaration kinds, and nothing at all for the one kind that describes
+ * the repository rather than a place in it.
  *
  * Exhaustive on purpose, with no `default`: a new diagnostic kind then fails to typecheck here
  * until someone decides how it reads, rather than silently rendering as a bare kind name. */
@@ -20,20 +31,14 @@ const diagnosticSubject = (diagnostic: WorkspaceDiagnostic): string | undefined 
     case 'candidate_not_inspected':
     case 'manifest_missing_name':
     case 'manifest_unreadable':
+    case 'scan_budget_exhausted':
+    case 'unsupported_pattern':
     case 'workspace_dir_unreadable': {
-      return diagnostic.path;
+      return placeLabel(diagnostic);
     }
     case 'workspace_declaration_unparsed':
     case 'workspace_file_unreadable': {
       return diagnostic.file;
-    }
-    case 'unsupported_pattern': {
-      return diagnostic.pattern;
-    }
-    // Both, because either alone leaves the reader stuck: the pattern says which declaration was
-    // being walked, the path says how far it got.
-    case 'scan_budget_exhausted': {
-      return `${diagnostic.pattern} at ${diagnostic.path}`;
     }
     case 'no_workspace_declaration': {
       return undefined;

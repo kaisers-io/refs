@@ -30,7 +30,7 @@ describe('a base directory that leaves the checkout', () => {
     // holds no manifests at all.
     expect(scan.packages).toStrictEqual([]);
     expect(scan.diagnostics).toStrictEqual([
-      { kind: 'workspace_dir_unreadable', path: 'packages' },
+      { kind: 'workspace_dir_unreadable', locator: 'package.json workspaces[0]' },
     ]);
   });
 });

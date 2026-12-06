@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A workspace pattern refs cannot expand is named by where it is declared, not by its text.**
+  The `refs add --dry-run` warning, the `config-drift` detail and `structure.discovery_incomplete`
+  used to quote the pattern, which is any string the repository wrote, of any length, newlines
+  included, inside refs' own sentence. They now say `package.json workspaces[1]: unsupported_pattern`
+  (counted from 0 in the repository's own list) or `pnpm-workspace.yaml:5` (the source line). A
+  budget stop in a recursive pattern is named the same way. A failed lookup at a place the
+  declaration built (a base directory, a literal directory, a literal suffix after a wildcard)
+  used to report that built path, pattern text included; it now names the locator, plus the
+  directory refs did observe when there is one (`package.json workspaces[1] at packages/a:
+  manifest_unreadable`). A diagnostic's `path` is now always a path refs observed. Which packages
+  are detected is unchanged.
+
 - **The bundled `minimatch` moves from 11.0.9 to 11.0.10.** The release copies match options into
   an object without a prototype, so a `__proto__` key is read as a plain key. refs passes no
   options, so pattern matching is unchanged.

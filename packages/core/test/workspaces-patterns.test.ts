@@ -113,7 +113,7 @@ describe('scan reliability', () => {
   it.each([
     [{ file: 'pnpm-workspace.yaml', kind: 'workspace_file_unreadable' } as const],
     [{ kind: 'workspace_dir_unreadable', path: 'packages' } as const],
-    [{ kind: 'unsupported_pattern', pattern: 'packages/**/deep' } as const],
+    [{ kind: 'unsupported_pattern', locator: 'package.json workspaces[1]' } as const],
     [{ kind: 'manifest_unreadable', path: 'packages/a' } as const],
     [{ kind: 'candidate_not_inspected', path: 'packages/a' } as const],
   ])('is unreliable for %o', (diagnostic) => {
@@ -129,7 +129,7 @@ describe('diagnostic ordering', () => {
     expect.hasAssertions();
     expect(
       sortDiagnostics([
-        { kind: 'unsupported_pattern', pattern: 'a/**' },
+        { kind: 'unsupported_pattern', locator: 'package.json workspaces[0]' },
         { kind: 'manifest_unreadable', path: 'z/pkg' },
         { kind: 'no_workspace_declaration' },
         { kind: 'manifest_unreadable', path: 'a/pkg' },
@@ -139,7 +139,7 @@ describe('diagnostic ordering', () => {
       { kind: 'manifest_unreadable', path: 'a/pkg' },
       { kind: 'manifest_unreadable', path: 'z/pkg' },
       { kind: 'no_workspace_declaration' },
-      { kind: 'unsupported_pattern', pattern: 'a/**' },
+      { kind: 'unsupported_pattern', locator: 'package.json workspaces[0]' },
       { file: 'package.json', kind: 'workspace_file_unreadable' },
     ]);
   });

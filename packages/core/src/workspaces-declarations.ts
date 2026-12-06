@@ -3,7 +3,8 @@
 // used. The distinction this module exists for: an ABSENT declaration is the normal state for
 // most repos and must never be reported as a failure, while a declaration that is present and
 // unreadable means the resulting scan may be missing packages.
-import { collectPnpmPatterns, parseNpmWorkspaces } from './workspaces-parse.ts';
+import { collectPnpmPatternEntries, parseNpmWorkspaceEntries } from './workspaces-parse.ts';
+import type { DeclaredPattern } from './workspaces-parse.ts';
 import type { WorkspaceDiagnostic } from './workspaces-patterns.ts';
 import { join } from 'node:path';
 import { readFile } from 'node:fs/promises';
@@ -12,7 +13,7 @@ import { resolveInside } from './fs-containment.ts';
 // A pattern collector's outcome: the patterns it found, plus whether the declaration was usable.
 type CheckedPatterns = {
   ok: boolean;
-  patterns: string[];
+  patterns: DeclaredPattern[];
   // The declaration named workspaces in a shape this reader cannot parse. Distinct from `!ok`
   // (could not read it at all) and from an absent declaration (normal).
   unparsed?: boolean;
@@ -60,7 +61,7 @@ const collectNpmPatternsChecked = async (
 const parseNpmDeclaration = (content: string): CheckedPatterns => {
   try {
     const npmData = JSON.parse(content) as Record<string, unknown>;
-    return { ok: true, patterns: parseNpmWorkspaces(npmData['workspaces']) };
+    return { ok: true, patterns: parseNpmWorkspaceEntries(npmData['workspaces']) };
   } catch {
     return { ok: false, patterns: [] };
   }
@@ -83,7 +84,7 @@ const PNPM_PACKAGES_KEY = /^packages:/mu;
  * declares nothing, which the scanner reports as `workspace_declaration_unparsed` rather than as
  * an empty declaration; `declarations.ts` needs the same distinction when reading history, where
  * treating it as empty hides a narrowing. */
-const declaresUnreadably = (content: string, patterns: readonly string[]): boolean =>
+const declaresUnreadably = (content: string, patterns: readonly unknown[]): boolean =>
   patterns.length === 0 && PNPM_PACKAGES_KEY.test(content);
 
 const collectPnpmPatternsChecked = async (
@@ -98,7 +99,7 @@ const collectPnpmPatternsChecked = async (
     return { ok: true, patterns: [] };
   }
 
-  const patterns = collectPnpmPatterns(read.content.split('\n'));
+  const patterns = collectPnpmPatternEntries(read.content.split('\n'));
   // Keyed on the KEY, not the file: a pnpm 9 catalog-only `pnpm-workspace.yaml` legitimately
   // declares no `packages` at all, and must not be reported as unparsed.
   return {
@@ -112,7 +113,11 @@ const collectPnpmPatternsChecked = async (
 // and is unusable — an absent declaration is the normal state for most repos.
 const readDeclarations = async (
   repoDir: string,
-): Promise<{ diagnostics: WorkspaceDiagnostic[]; npm: string[]; pnpm: string[] }> => {
+): Promise<{
+  diagnostics: WorkspaceDiagnostic[];
+  npm: DeclaredPattern[];
+  pnpm: DeclaredPattern[];
+}> => {
   const [npmRead, pnpmRead] = await Promise.all([
     collectNpmPatternsChecked(repoDir, join(repoDir, 'package.json')),
     collectPnpmPatternsChecked(repoDir, join(repoDir, 'pnpm-workspace.yaml')),

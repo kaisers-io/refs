@@ -60,6 +60,7 @@ const selected = (entry: Dirent, plan: WildcardPlan): boolean =>
 const readBaseDir = async (
   repoDir: string,
   baseDir: string,
+  locator: string,
 ): Promise<{ entries: Dirent[] } | { result: ExpandResult }> => {
   const fullPath = join(repoDir, baseDir);
   // `resolveInside` answers with missing/outside/unreadable rather than a bare boolean. A
@@ -72,7 +73,7 @@ const readBaseDir = async (
   }
   if (located.kind !== 'inside') {
     return {
-      result: { diagnostics: [{ kind: 'workspace_dir_unreadable', path: baseDir }], dirs: [] },
+      result: { diagnostics: [{ kind: 'workspace_dir_unreadable', locator }], dirs: [] },
     };
   }
   // The bare `*` pattern resolves to the repo root itself, which `isInside` accepts; every other
@@ -85,7 +86,7 @@ const readBaseDir = async (
     return {
       result: MISSING_DIR_CODES.has(listed.code)
         ? { diagnostics: [], dirs: [] }
-        : { diagnostics: [{ kind: 'workspace_dir_unreadable', path: baseDir }], dirs: [] },
+        : { diagnostics: [{ kind: 'workspace_dir_unreadable', locator }], dirs: [] },
     };
   }
   return { entries: listed.entries };
@@ -94,10 +95,11 @@ const readBaseDir = async (
 const expandGlobSingleLevel = async (
   repoDir: string,
   plan: WildcardPlan,
-  excluded: ExcludedDirs,
+  context: { excluded: ExcludedDirs; locator: string },
 ): Promise<ExpandResult> => {
   const { baseDir } = plan;
-  const read = await readBaseDir(repoDir, baseDir);
+  const { excluded, locator } = context;
+  const read = await readBaseDir(repoDir, baseDir, locator);
   if ('result' in read) {
     return read.result;
   }
@@ -111,6 +113,7 @@ const expandGlobSingleLevel = async (
     baseDir,
     dirs: listed.entries.filter((entry) => entry.isDirectory() && takes(entry)),
     fullPath: join(repoDir, baseDir),
+    locator,
     repoDir,
     suffix: plan.suffix,
     // `readdir` uses lstat semantics, so a symlinked directory is not `isDirectory()` and never
@@ -125,46 +128,52 @@ const expandGlobSingleLevel = async (
 // old boolean pair collapsed "no package here" (normal) with "refused to look" (a hole in the
 // scan), so a literal pattern naming an unreadable directory — or one symlinked out of the repo
 // — used to leave the scan looking complete.
-const expandLiteralDir = async (repoDir: string, dir: string): Promise<ExpandResult> => {
+const expandLiteralDir = async (
+  repoDir: string,
+  dir: string,
+  locator: string,
+): Promise<ExpandResult> => {
   const probe = await probeCandidateDir(repoDir, join(repoDir, dir));
   if (probe === 'manifest') {
     return { diagnostics: [], dirs: [normalizeSeparators(dir)] };
   }
   if (probe === 'rejected') {
-    return { diagnostics: [{ kind: 'manifest_unreadable', path: dir }], dirs: [] };
+    // The directory was named by the declaration and could not be read, so nothing establishes
+    // that the name exists: the locator says where it came from.
+    return { diagnostics: [{ kind: 'manifest_unreadable', locator }], dirs: [] };
   }
   return { diagnostics: [], dirs: [] };
 };
+
+// Reported by where the repository declared it, never by its text: the text is checkout content.
+const unsupported = (locator: string): Promise<ExpandResult> =>
+  Promise.resolve({ diagnostics: [{ kind: 'unsupported_pattern', locator }], dirs: [] });
 
 // Expand one pattern. Which form it takes is decided purely in `classifyWorkspacePattern`; only
 // the plan's filesystem side runs here. A pattern nobody can expand is reported: a package could
 // be hiding behind it, so the scan is not complete.
 const expandGlobPattern = (
   repoDir: string,
-  spec: { body: string; declared: string },
+  spec: { body: string; locator: string },
   context: { budget: ScanBudget; excluded: ExcludedDirs },
 ): Promise<ExpandResult> => {
   const { excluded } = context;
   const plan = classifyWorkspacePattern(spec.body);
   if (plan.kind === 'expand-children') {
-    return expandGlobSingleLevel(repoDir, plan, excluded);
+    return expandGlobSingleLevel(repoDir, plan, { excluded, locator: spec.locator });
   }
 
   if (plan.kind === 'expand-recursive') {
-    return expandRecursive(repoDir, plan, context);
+    return expandRecursive(repoDir, plan, { ...context, locator: spec.locator });
   }
 
   if (plan.kind === 'probe-dir') {
     return excluded.has(normalizeSeparators(plan.dir))
       ? Promise.resolve({ diagnostics: [], dirs: [] })
-      : expandLiteralDir(repoDir, plan.dir);
+      : expandLiteralDir(repoDir, plan.dir, spec.locator);
   }
 
-  // Reported as the repository wrote it, `!` included: that is what someone has to go and read.
-  return Promise.resolve({
-    diagnostics: [{ kind: 'unsupported_pattern', pattern: spec.declared }],
-    dirs: [],
-  });
+  return unsupported(spec.locator);
 };
 
 export { expandGlobPattern, expandGlobSingleLevel, expandLiteralDir, readBaseDir, selected };

@@ -3,6 +3,7 @@
 // `workspaces.ts` owns pattern expansion and orchestration.
 import type {
   PackageManifestInfo,
+  Place,
   WorkspaceDiagnostic,
   WorkspacePackage,
 } from './workspaces-patterns.ts';
@@ -168,6 +169,7 @@ const probeChildren = async (opts: {
   baseDir: string;
   dirs: readonly Dirent[];
   fullPath: string;
+  locator: string;
   repoDir: string;
   suffix: string;
   symlinks: readonly Dirent[];
@@ -178,6 +180,20 @@ const probeChildren = async (opts: {
   // applied to one and forgotten by the other.
   const relPath = (name: string): string =>
     posix.join(baseDir === CURRENT_DIR_SEGMENT ? '' : baseDir, name, suffix);
+  // Where a fault is. Without a suffix the candidate is a directory `readdir` returned, so its
+  // path was observed. With one, the path below the child was built from the declaration, so the
+  // fault names the declaration's locator and the child that WAS observed.
+  const diagnosticAt = <Kind extends 'candidate_not_inspected' | 'manifest_unreadable'>(
+    kind: Kind,
+    name: string,
+  ): { kind: Kind } & Place =>
+    suffix === ''
+      ? { kind, path: relPath(name) }
+      : {
+          kind,
+          locator: opts.locator,
+          path: posix.join(baseDir === CURRENT_DIR_SEGMENT ? '' : baseDir, name),
+        };
 
   const [probes, linkProbes] = await Promise.all([
     probeAll({ entries: dirs, fullPath, repoDir, suffix }),
@@ -186,15 +202,14 @@ const probeChildren = async (opts: {
 
   return {
     diagnostics: [
-      ...pick(dirs, probes, (probe) => probe === 'rejected').map((name): WorkspaceDiagnostic => ({
-        kind: 'manifest_unreadable',
-        path: relPath(name),
-      })),
+      ...pick(dirs, probes, (probe) => probe === 'rejected').map((name) =>
+        diagnosticAt('manifest_unreadable', name),
+      ),
       // Symlinked entries never become candidates (see the caller). Only the ones that WOULD
       // have been a package are reported: a symlink to something without a manifest is not a
       // missed package and stays silent, so incidental links never make a scan unreliable.
-      ...pick(symlinks, linkProbes, (probe) => probe !== 'none').map(
-        (name): WorkspaceDiagnostic => ({ kind: 'candidate_not_inspected', path: relPath(name) }),
+      ...pick(symlinks, linkProbes, (probe) => probe !== 'none').map((name) =>
+        diagnosticAt('candidate_not_inspected', name),
       ),
     ],
     dirs: pick(dirs, probes, (probe) => probe === 'manifest').map((name) => relPath(name)),

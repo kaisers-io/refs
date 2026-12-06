@@ -32,6 +32,7 @@ import { deduplicateAndSort, sortDiagnostics } from './workspaces-patterns.ts';
 import { isNegatedPattern, matchesPattern, negatedBody } from './workspaces-shapes.ts';
 import { partitionProbes, probePackageDir } from './workspaces-probe.ts';
 import { probeRootPackage, withoutClaimedRoot } from './workspaces-root.ts';
+import type { DeclaredPattern } from './workspaces-parse.ts';
 // eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import type { ExcludedDirs } from './workspaces-expand.ts';
 import type { ExpandResult } from './workspaces-probe.ts';
@@ -55,7 +56,7 @@ import { readDeclarations } from './workspaces-declarations.ts';
 const cancels = (pattern: string, negation: string): boolean =>
   matchesPattern(negatedBody(pattern), negatedBody(negation));
 
-type Selection = { negations: string[]; patterns: string[] };
+type Selection = { negations: string[]; patterns: DeclaredPattern[] };
 
 /** pnpm's rule: a negation is an ignore, and nothing takes it back.
  *
@@ -63,9 +64,9 @@ type Selection = { negations: string[]; patterns: string[] };
  * and a later `packages/cli` does not reinstate it. Verified against pnpm itself: for
  * `['packages/*', '!packages/cli', 'packages/cli']` it reports only the other package, where npm
  * reports both. */
-const selectPnpmPatterns = (declared: readonly string[]): Selection => ({
-  negations: declared.filter((pattern) => isNegatedPattern(pattern)),
-  patterns: declared.filter((pattern) => !isNegatedPattern(pattern)),
+const selectPnpmPatterns = (declared: readonly DeclaredPattern[]): Selection => ({
+  negations: declared.map((entry) => entry.pattern).filter((pattern) => isNegatedPattern(pattern)),
+  patterns: declared.filter((entry) => !isNegatedPattern(entry.pattern)),
 });
 
 /** npm's `appendNegatedPatterns`, for the shapes this scanner supports.
@@ -79,15 +80,15 @@ const selectPnpmPatterns = (declared: readonly string[]): Selection => ({
  * negations are applied to the expanded directories anyway — a literal pattern for an excluded
  * directory returns nothing either way. Left out rather than carried as logic no test can
  * distinguish. */
-const selectPatterns = (declared: readonly string[]): Selection => {
+const selectPatterns = (declared: readonly DeclaredPattern[]): Selection => {
   const walked = declared.reduce<Selection>(
-    (state, pattern) =>
-      isNegatedPattern(pattern)
-        ? { negations: [...state.negations, pattern], patterns: state.patterns }
+    (state, entry) =>
+      isNegatedPattern(entry.pattern)
+        ? { negations: [...state.negations, entry.pattern], patterns: state.patterns }
         : {
             // Every remembered negation this pattern NAMES is cancelled by it.
-            negations: state.negations.filter((negation) => !cancels(pattern, negation)),
-            patterns: [...state.patterns, pattern],
+            negations: state.negations.filter((negation) => !cancels(entry.pattern, negation)),
+            patterns: [...state.patterns, entry],
           },
     { negations: [], patterns: [] },
   );
@@ -102,7 +103,7 @@ const selectPatterns = (declared: readonly string[]): Selection => {
     //
     // pnpm has no equivalent: asked directly, it keeps both packages there. Hence npm's rule only.
     patterns: walked.patterns.filter(
-      (pattern) => !walked.negations.some((negation) => cancels(pattern, negation)),
+      (entry) => !walked.negations.some((negation) => cancels(entry.pattern, negation)),
     ),
   };
 };
@@ -175,12 +176,12 @@ const expandSelection = async (
   const excluded = excludedDirsFor(negations);
   const chosen = collect(
     await Promise.all(
-      patterns.map((pattern) =>
-        // `body` is what gets classified and matched; `declared` is what a diagnostic quotes, so
-        // someone reading it sees what the repository actually wrote.
+      patterns.map((entry) =>
+        // `body` is what gets classified and matched; `locator` is what a diagnostic about the
+        // pattern names, in place of its text (`DeclaredPattern`).
         expandGlobPattern(
           repoDir,
-          { body: negatedBody(pattern), declared: pattern },
+          { body: negatedBody(entry.pattern), locator: entry.locator },
           { budget, excluded },
         ),
       ),
@@ -194,7 +195,7 @@ const expandSelection = async (
  * negations now apply to its own patterns rather than to the merged list. */
 const expandPatterns = async (
   repoDir: string,
-  declared: { npm: readonly string[]; pnpm: readonly string[] },
+  declared: { npm: readonly DeclaredPattern[]; pnpm: readonly DeclaredPattern[] },
 ): Promise<ExpandResult> => {
   const fromNpm = selectPatterns(declared.npm);
   const fromPnpm = selectPnpmPatterns(declared.pnpm);
