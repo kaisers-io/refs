@@ -34,10 +34,12 @@ const scriptCleanSyncWithFailedSetHead = (runner: FakeRunner): void => {
     exitCode: 1,
     stderr: 'fatal: could not refresh origin/HEAD\n',
   });
-  runner.expect('git symbolic-ref --short refs/remotes/origin/HEAD', { stdout: 'main\n' });
+  runner.expect('git symbolic-ref refs/remotes/origin/HEAD', {
+    stdout: 'refs/remotes/origin/main\n',
+  });
   runner.expect('git status --porcelain', { stdout: '' });
-  runner.expect('git checkout -B main origin/main', {});
-  runner.expect('git reset --hard origin/main', {});
+  runner.expect('git checkout -B main refs/remotes/origin/main^{commit}', {});
+  runner.expect('git reset --hard refs/remotes/origin/main^{commit}', {});
   runner.expect('git rev-parse HEAD', { stdout: `${CLEAN_SHA}\n` });
 };
 
@@ -83,10 +85,12 @@ const scriptRenamedDefaultBranch = (runner: FakeRunner): void => {
   runner.expect('git rev-parse HEAD', { stdout: `${CLEAN_SHA}\n` });
   runner.expect('git fetch', {});
   runner.expect('git remote set-head origin --auto', {});
-  runner.expect('git symbolic-ref --short refs/remotes/origin/HEAD', { stdout: 'origin/main\n' });
+  runner.expect('git symbolic-ref refs/remotes/origin/HEAD', {
+    stdout: 'refs/remotes/origin/main\n',
+  });
   runner.expect('git status --porcelain', { stdout: '' });
-  runner.expect('git checkout -B main origin/main', {});
-  runner.expect('git reset --hard origin/main', {});
+  runner.expect('git checkout -B main refs/remotes/origin/main^{commit}', {});
+  runner.expect('git reset --hard refs/remotes/origin/main^{commit}', {});
   runner.expect('git rev-parse HEAD', { stdout: `${NEW_SHA}\n` });
 };
 
@@ -129,11 +133,13 @@ const scriptDirtySyncWithFailedSetHead = (runner: FakeRunner): void => {
     exitCode: 1,
     stderr: 'fatal: could not refresh origin/HEAD\n',
   });
-  runner.expect('git symbolic-ref --short refs/remotes/origin/HEAD', { stdout: 'main\n' });
+  runner.expect('git symbolic-ref refs/remotes/origin/HEAD', {
+    stdout: 'refs/remotes/origin/main\n',
+  });
   runner.expect('git status --porcelain', { stdout: ' M dirty-file.txt\n' });
   scriptDirtyCleanup(runner);
-  runner.expect('git checkout -B main origin/main', {});
-  runner.expect('git reset --hard origin/main', {});
+  runner.expect('git checkout -B main refs/remotes/origin/main^{commit}', {});
+  runner.expect('git reset --hard refs/remotes/origin/main^{commit}', {});
   runner.expect('git rev-parse HEAD', { stdout: `${NEW_SHA}\n` });
 };
 
@@ -164,12 +170,14 @@ describe('default-branch detection retry', () => {
     expect.hasAssertions();
     const dir = await makeManagedCheckoutDir();
     const runner = new FakeRunner();
-    runner.expect('git symbolic-ref --short refs/remotes/origin/HEAD', {
+    runner.expect('git symbolic-ref refs/remotes/origin/HEAD', {
       exitCode: 1,
       stderr: 'fatal: ref refs/remotes/origin/HEAD is not a symbolic ref\n',
     });
     runner.expect('git remote set-head origin --auto', {});
-    runner.expect('git symbolic-ref --short refs/remotes/origin/HEAD', { stdout: 'origin/main\n' });
+    runner.expect('git symbolic-ref refs/remotes/origin/HEAD', {
+      stdout: 'refs/remotes/origin/main\n',
+    });
     await expect(detectDefaultBranch(runner, dir)).resolves.toBe('main');
   });
 
@@ -177,12 +185,34 @@ describe('default-branch detection retry', () => {
     expect.hasAssertions();
     const dir = await makeManagedCheckoutDir();
     const runner = new FakeRunner();
-    runner.expect('git symbolic-ref --short refs/remotes/origin/HEAD', { exitCode: 1 });
+    runner.expect('git symbolic-ref refs/remotes/origin/HEAD', { exitCode: 1 });
     runner.expect('git remote set-head origin --auto', {});
-    runner.expect('git symbolic-ref --short refs/remotes/origin/HEAD', { exitCode: 1 });
+    runner.expect('git symbolic-ref refs/remotes/origin/HEAD', { exitCode: 1 });
     await expect(detectDefaultBranch(runner, dir)).rejects.toThrow(
       /could not detect the default branch/u,
     );
+  });
+
+  it('treats a target outside refs/remotes/origin/ as undetected', async () => {
+    expect.hasAssertions();
+    const dir = await makeManagedCheckoutDir();
+    const runner = new FakeRunner();
+    runner.expect('git symbolic-ref refs/remotes/origin/HEAD', { stdout: 'refs/heads/main\n' });
+    runner.expect('git remote set-head origin --auto', {});
+    runner.expect('git symbolic-ref refs/remotes/origin/HEAD', { stdout: 'refs/tags/main\n' });
+    await expect(detectDefaultBranch(runner, dir)).rejects.toThrow(
+      /could not detect the default branch/u,
+    );
+  });
+
+  it('refuses a detected name git will not accept as a branch', async () => {
+    expect.hasAssertions();
+    const dir = await makeManagedCheckoutDir();
+    const runner = new FakeRunner();
+    runner.expect('git symbolic-ref refs/remotes/origin/HEAD', {
+      stdout: 'refs/remotes/origin/-x\n',
+    });
+    await expect(detectDefaultBranch(runner, dir)).rejects.toThrow(/will not accept: "-x"/u);
   });
 });
 

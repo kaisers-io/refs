@@ -13,6 +13,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   an object without a prototype, so a `__proto__` key is read as a plain key. refs passes no
   options, so pattern matching is unchanged.
 
+### Fixed
+
+- **Default-branch detection reads the remote ref, not git's abbreviation of it.** A repository
+  with a tag named `origin/main` made `refs add` record `default_branch = "remotes/origin/main"`,
+  and every later `refs sync` failed; deleting the tag upstream did not recover, because a fetch
+  does not prune tags. refs now reads the full `refs/remotes/origin/HEAD` target and takes the
+  branch after `refs/remotes/origin/`. `refs sync` likewise resets to the remote-tracking commit
+  rather than `origin/<branch>`, which git refuses as ambiguous while such a tag exists. A config
+  that recorded `remotes/origin/main` is corrected on the next sync.
+- **`refs sync` refuses a default branch git will not accept when it re-clones a missing
+  checkout.** The re-clone recorded whatever the repository's `HEAD` named, so a `HEAD` pointing
+  at `-x` was written to config and broke every later sync. The ref now fails that sync and its
+  configured `default_branch` is kept. `refs add` and the sync of an existing checkout apply the
+  same check, with the same message.
+
 ## [0.19.3] - 2026-11-21
 
 ### Fixed

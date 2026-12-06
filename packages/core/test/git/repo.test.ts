@@ -117,6 +117,17 @@ describe('detectDefaultBranch()', SUITE_OPTS, () => {
 
     await expect(detectDefaultBranch(runner, dest)).resolves.toBe('main');
   });
+
+  // `symbolic-ref --short` abbreviates to the shortest UNAMBIGUOUS name, not by stripping
+  // `refs/remotes/`: with a tag literally named `origin/main` it answers `remotes/origin/main`.
+  it('returns "main" when the upstream also has a tag named "origin/main"', async () => {
+    expect.hasAssertions();
+    const fixture = await createFixtureRepo({ tags: ['origin/main'] });
+    const dest = await makeDest();
+    await plainClone(fixture.url, dest);
+
+    await expect(detectDefaultBranch(runner, dest)).resolves.toBe('main');
+  });
 });
 
 describe('syncRef()', SUITE_OPTS, () => {
@@ -134,6 +145,21 @@ describe('syncRef()', SUITE_OPTS, () => {
     expect(result).toMatchObject({ newSha: fixtureHead, oldSha, status: 'updated' });
     expect(result.newSha).not.toBe(oldSha);
   });
+
+  it.each(['origin/main', 'refs/remotes/origin/main'])(
+    'resets to the remote branch when a tag named "%s" makes the name ambiguous',
+    async (tag) => {
+      expect.hasAssertions();
+      const fixture = await createFixtureRepo({ tags: [tag] });
+      const dest = await makeDest();
+      await managedClone(fixture.url, dest);
+      await addCommit(fixture.dir, 'more.txt', 'more content\n');
+
+      const result = await syncManaged(dest);
+
+      expect(result).toMatchObject({ newSha: await headSha(fixture.dir), status: 'updated' });
+    },
+  );
 
   it('survives a force-push-style history rewrite without throwing', async () => {
     expect.hasAssertions();
