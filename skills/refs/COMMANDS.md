@@ -367,7 +367,9 @@ the first string, and an absent file does NOT fall through to the next. `exclude
 
 `status` is about reading the declaration, never the package's health: `unverifiable` with a
 `reason` means the manifest could not be read or parsed — never an empty `entries` presented as
-"declares none".
+"declares none". `reason: "entry_points_budget_exceeded"` means the declaration is larger than
+refs reports on; the empty `entries` then says nothing about which entry points the package
+declares or which files exist.
 
 **Gate on `checkout.status` before reading anything.** `managed` means the path really is this
 ref's checkout. `unmanaged` (`reason`: `no_refs_marker`, `origin_mismatch`, `no_origin`,
