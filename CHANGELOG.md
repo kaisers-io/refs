@@ -82,6 +82,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `entry_points.status: "unverifiable"` with `reason: "entry_points_budget_exceeded"` before any
   target is probed, and targets are probed a bounded number at a time.
 
+- **A git url must spell its scheme with `://`.** refs now rejects `https:host/owner/repo` and
+  `https:/host/owner/repo` with a validation error instead of accepting them; an npm package whose
+  `repository.url` has that shape counts as having no usable repository field, and `refs sync`
+  reports a ref whose stored url has it as failed instead of re-cloning a missing checkout from it.
+  Urls written as `https://`, `ssh://`, `file://` and `git@host:path` are unchanged.
+
 ## [0.19.3] - 2026-11-21
 
 ### Fixed

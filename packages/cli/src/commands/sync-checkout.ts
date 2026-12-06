@@ -2,6 +2,7 @@ import type { CloneMode, RefEntry, RefKey, RefsHome, Settings } from '@kaisers-i
 import { allowFileUrlsFrom, refLockName } from './add-source.ts';
 import {
   assertInsideSources,
+  canonicalizeGitUrl,
   checkoutPath,
   cloneRepo,
   detectDefaultBranch,
@@ -100,10 +101,15 @@ const syncMissingCheckout = async (
   rsc: RefSyncContext,
   dest: string,
 ): Promise<RefSyncOutcome> => {
+  // The stored url is config text, not something `add` necessarily wrote: hold it to the same
+  // rules before git is asked to clone it, and clone what those rules produce, as `add` does.
+  const { cloneUrl } = canonicalizeGitUrl(rsc.ref.url, {
+    allowFileUrls: allowFileUrlsFrom(ctx.env),
+  });
   await mkdir(dirname(dest), { recursive: true });
   const cloneMode = resolveSetting('clone_mode', rsc.ref, rsc.settings);
   const cloneResult = await cloneRepo(ctx.runner, {
-    cloneUrl: rsc.ref.url,
+    cloneUrl,
     dest,
     hooksDir: rsc.home.hooksDir,
     mode: cloneMode,

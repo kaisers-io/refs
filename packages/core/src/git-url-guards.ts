@@ -38,6 +38,11 @@ const hasPercentEncoding = (raw: string): boolean => raw.includes('%');
 const CONTROL_CHARACTER = /[\u0000-\u001F\u007F]/u;
 const BOUNDARY_SPACE = /^ | $/u;
 const QUERY_OR_FRAGMENT = /[?#]/u;
+// Git reads a url as a url only when the scheme is followed by `://`. The WHATWG parser ignores
+// missing slashes after a special scheme, so `https:/github.com/a/b` and `https:github.com/a/b`
+// both derive the key `github.com/a/b`, which is not how git reads them. Requiring the separator
+// keeps the key and what git clones in agreement.
+const SCHEME_AND_AUTHORITY = /^[a-z][a-z\d+.-]*:\/\//iu;
 const NOT_FOUND = -1;
 const HEX_WIDTH = 4;
 const HEX_RADIX = 16;
@@ -81,6 +86,13 @@ const assertNoDotSegment = (cloneUrl: string, input: string): void => {
   }
 };
 
+/** Runs after the scp form has been ruled out, before the WHATWG parser sees the url. */
+const assertSchemeSeparator = (cloneUrl: string, input: string): void => {
+  if (!SCHEME_AND_AUTHORITY.test(cloneUrl)) {
+    throw validationError(`not a supported git url: expected scheme:// in ${redactUrl(input)}`);
+  }
+};
+
 // Percent-encoding is only meaningful for `file:` urls (which encode filesystem-legal characters
 // like spaces); https/ssh forms never need it, so any `%` there is rejected.
 const assertNoPercentEncodingUnlessFile = (url: URL, cloneUrl: string, input: string): void => {
@@ -91,4 +103,9 @@ const assertNoPercentEncodingUnlessFile = (url: URL, cloneUrl: string, input: st
   }
 };
 
-export { assertNoPercentEncodingUnlessFile, assertSafeRawUrl, hasPercentEncoding };
+export {
+  assertNoPercentEncodingUnlessFile,
+  assertSafeRawUrl,
+  assertSchemeSeparator,
+  hasPercentEncoding,
+};

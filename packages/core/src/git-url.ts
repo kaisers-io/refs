@@ -2,6 +2,7 @@ import type { GitTransport, RefKey } from './schemas/primitives.ts';
 import {
   assertNoPercentEncodingUnlessFile,
   assertSafeRawUrl,
+  assertSchemeSeparator,
   hasPercentEncoding,
 } from './git-url-guards.ts';
 import { stripGitSuffix, trimPathSlashes } from './git-url-path.ts';
@@ -144,6 +145,7 @@ const canonicalizeGitUrl = (
   if (scp?.groups !== undefined) {
     return { cloneUrl, key: resolveScpKey(scp, input) };
   }
+  assertSchemeSeparator(cloneUrl, input);
   const url = parseUrl(cloneUrl, input);
   assertNoPercentEncodingUnlessFile(url, cloneUrl, input);
   return { cloneUrl, key: resolveKeyFromUrl(url, allowFileUrls) };

@@ -83,6 +83,15 @@ describe('repository fallback contract', () => {
     await expect(resolveNpmPackage(fetcher, 'pkg')).rejects.toThrow(FALLBACK);
   });
 
+  it('rejects a repository url without scheme:// as not_found', async () => {
+    expect.hasAssertions();
+    const fetcher = fetcherWithBody({ repository: { url: 'git+https:/github.com/owner/repo' } });
+    await expect(resolveNpmPackage(fetcher, 'pkg')).rejects.toMatchObject({
+      code: 'not_found',
+      message: expect.stringMatching(FALLBACK),
+    });
+  });
+
   it('rejects a repository object without url with the fallback text', async () => {
     expect.hasAssertions();
     const fetcher = fetcherWithBody({ repository: {} });
