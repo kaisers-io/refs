@@ -452,7 +452,7 @@ synced: 12 minutes ago
 ```
 
 One blank line between entries, none after the last one. An empty config prints
-`no refs configured — run: refs add <source>` instead. `list` never shows `url:` or
+`no refs configured — to track a repository, see: refs add --help` instead. `list` never shows `url:` or
 `path:` — that's what `show` is for.
 
 Each entry's state lines follow the same rule used by `show` and `resolve`, up to three

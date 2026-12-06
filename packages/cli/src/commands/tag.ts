@@ -9,9 +9,7 @@ import {
 import { cliOptsOf, emit, wrapAction } from '../output.ts';
 import { requireCheckout, requireEntry, requirePackage } from './ref-context.ts';
 import type { CliContext } from '../context.ts';
-import type { CommandOption } from '../shell-quote.ts';
 import type { RefsCommand } from './registry.ts';
-import { editCommand } from '../shell-quote.ts';
 import { matchRefKey } from './list.ts';
 
 // `refs tag <ref> <version> [--package <name>]` — resolves a semver-ish `<version>` to the actual
@@ -71,16 +69,16 @@ const requireFormat = (
   // fixed with `--package`: setting the ref-level format instead would hand that convention to
   // every other package that has no override of its own.
   const subject = packageName === undefined ? `ref '${key}'` : `package '${packageName}'`;
-  // The name goes in raw: `editCommand` quotes it and withholds the whole command if it is a value
-  // no printed line can carry, which a configured package name may well be.
-  const scope: CommandOption[] = packageName === undefined ? [] : [['--package', packageName]];
-  const command = editCommand(scope, [key, 'tag_format', '<format>']);
+  // Prose, not a command: the format is the one value refs cannot know, and a printed line with a
+  // `<format>` placeholder in it would run only to be refused, since the placeholder has no
+  // `{version}`.
   const how =
-    command === undefined
-      ? 'set one on this entry — no single-line command can carry these values, so none is offered'
-      : `set one with: ${command}`;
+    packageName === undefined
+      ? 'set tag_format on the ref with refs edit'
+      : 'set tag_format on this package with refs edit --package';
   throw validationError(
-    `${subject} has no tag_format configured — inspect the repository's real tags and ${how}`,
+    `${subject} has no tag_format configured — inspect the repository's real tags and ${how} ` +
+      '(see: refs edit --help)',
   );
 };
 

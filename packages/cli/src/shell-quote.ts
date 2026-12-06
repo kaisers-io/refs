@@ -45,8 +45,9 @@ const optionValue = (option: CommandOption): string | undefined =>
 const renderOption = (option: CommandOption): string =>
   typeof option === 'string' ? option : `${option[0]}=${shellQuote(option[1])}`;
 
-/** `refs edit` as a line that survives BOTH parsers it has to pass, or `undefined` when one of its
- * values cannot be printed at all.
+/** A refs command as a line that survives BOTH parsers it has to pass, or `undefined` when one of
+ * its values cannot be printed at all. Private, so the verb is always one of the fixed ones the
+ * wrappers below pass — never a value someone composed.
  *
  * Quoting only gets a value past the shell intact; refs' own option parser reads it next, and a
  * value beginning with `-` is read there as an option. `zPackagePath` admits `-new/pkg` and a ref
@@ -60,7 +61,8 @@ const renderOption = (option: CommandOption): string =>
  * into an argument and the command into `too many arguments`. Paying that cost in every line to
  * cover a path nobody has is the wrong trade; paying it only where a value would otherwise be
  * misread is not. */
-const editCommand = (
+const refsCommand = (
+  verb: 'edit' | 'resolve',
   opts: readonly CommandOption[],
   positionals: readonly string[],
 ): string | undefined => {
@@ -73,12 +75,25 @@ const editCommand = (
   }
   const terminator = positionals.some((value) => value.startsWith('-')) ? ['--'] : [];
   return [
-    'refs edit',
+    `refs ${verb}`,
     ...opts.map((option) => renderOption(option)),
     ...terminator,
     ...positionals.map((value) => shellQuote(value)),
   ].join(' ');
 };
+
+/** `refs edit …`; see `refsCommand`. */
+const editCommand = (
+  opts: readonly CommandOption[],
+  positionals: readonly string[],
+): string | undefined => refsCommand('edit', opts, positionals);
+
+/** `refs resolve …`; see `refsCommand`. A package name comes from a tracked repository's own
+ * manifest, so it can begin with `-` or carry a line break like any other checkout-derived value. */
+const resolveCommand = (
+  opts: readonly CommandOption[],
+  positionals: readonly string[],
+): string | undefined => refsCommand('resolve', opts, positionals);
 
 /** A `rm -rf` a human or agent can paste as-is, or `undefined` when any of its paths cannot be
  * printed. `--` ends the option list, so a path beginning with `-` is treated as a path rather than
@@ -108,5 +123,13 @@ const addDryRunCommand = (url: string): string | undefined =>
     ? `refs add ${shellQuote(url)} --dry-run --json`
     : undefined;
 
-export { addDryRunCommand, editCommand, isPasteable, rmCommand, rmdirCommand, shellQuote };
+export {
+  addDryRunCommand,
+  editCommand,
+  isPasteable,
+  resolveCommand,
+  rmCommand,
+  rmdirCommand,
+  shellQuote,
+};
 export type { CommandOption };

@@ -68,7 +68,8 @@ describe('repository resolution', () => {
 });
 
 describe('repository fallback contract', () => {
-  const FALLBACK = /has no usable repository field — find the repository and run: refs add/u;
+  const FALLBACK =
+    /has no usable repository field — find its repository url and pass that to refs add instead/u;
 
   it('(b) rejects string shorthand github: with the fallback text', async () => {
     expect.hasAssertions();

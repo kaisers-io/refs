@@ -187,7 +187,7 @@ describe('refs tag: a package name no printed command can carry', () => {
           // The refusal still says what is wrong and which package it is about; what it does not
           // do is hand over a command that would edit a different one.
           expect(message).toMatch(/no tag_format configured/u);
-          expect(message).not.toContain('refs edit');
+          expect(message).not.toContain("refs edit '");
         }),
       );
     },
@@ -208,16 +208,14 @@ describe('refs tag: a package with nothing of its own and nothing to inherit', (
           await run(ctx, [...argv, NO_FORMAT_PACKAGE_NAME, '--json']);
 
           expect(process.exitCode).toBe(EXIT.VALIDATION);
-          const envelope = parseSoleEnvelope(stdout);
-          expect(envelope.error).toBeDefined();
-          const message = String(envelope.error?.message);
+          const message = String(parseSoleEnvelope(stdout).error?.message);
           expect(message).toMatch(/no tag_format configured/u);
           expect(message).toContain(NO_FORMAT_PACKAGE_NAME);
           // The fix it suggests must target the package, not the ref: a ref-level format would be
-          // inherited by every other package that has no override of its own. And it must be
-          // quoted — this string is meant to be pasted into a shell, and the name came from a
-          // third-party repository's manifest.
-          expect(message).toContain(String.raw`--package='$(id);'\''weird'`);
+          // inherited by every other package that has no override of its own. It is prose, not a
+          // command: the format is unknown, and a `<format>` placeholder does not run in a shell.
+          expect(message).toContain('on this package with refs edit --package');
+          expect(message).not.toContain('<format>');
         }),
       );
     },

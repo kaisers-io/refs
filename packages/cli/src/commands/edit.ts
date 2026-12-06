@@ -77,7 +77,7 @@ const PACKAGE_OPTION_USAGE_MESSAGE =
   "--package is not valid with 'refs edit settings ...' — it only applies to ref/package edits";
 const CREATE_ONLY_OPTION_MESSAGE =
   '--path and --description only apply to the package modes — to change one field of a ' +
-  'registered package use: refs edit <ref> <field> <value> --package <name>';
+  'registered package, pass the field and value with --package (see: refs edit --help)';
 const MISSING_FIELD_MESSAGE = "missing <field> and <value> — see 'refs edit --help'";
 
 // `exactOptionalPropertyTypes` forbids assigning a possibly-`undefined` value directly onto an
