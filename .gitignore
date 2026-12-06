@@ -13,3 +13,13 @@ packages/cli/dist/
 
 # Eval reports carry absolute paths from the machine that ran them.
 evals/results/
+
+# Local secrets and per-machine agent state. This repository is public, so none of this may be
+# committed by accident; a deliberate fixture can still be added with `git add -f`.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.claude/settings.local.json
+.claude/worktrees/
