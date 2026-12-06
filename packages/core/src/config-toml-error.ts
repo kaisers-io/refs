@@ -9,7 +9,9 @@ import type { TomlError } from 'smol-toml';
 // was reached. `line`/`column` are exposed separately, so the position survives without the source.
 // The excerpt is stripped as a SUFFIX; a block that is not the suffix drops the whole message in
 // favour of the coordinates, failing closed, because the point is that no source survives.
-const tomlErrorSummary = (error: TomlError): string => {
+const tomlErrorSummary = (
+  error: Pick<TomlError, 'codeblock' | 'column' | 'line' | 'message'>,
+): string => {
   const position = `line ${String(error.line)}, column ${String(error.column)}`;
   const { codeblock, message } = error;
   if (codeblock !== '' && !message.endsWith(codeblock)) {

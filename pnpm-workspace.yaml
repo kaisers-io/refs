@@ -23,3 +23,13 @@ trustPolicy: no-downgrade
 # true would run it. packages/cli/test/trust-policy-config.test.ts fails if either is loosened.
 # https://pnpm.io/settings/build
 strictDepBuilds: true
+
+# Since pnpm 12.11 a dependency can ship agent skills, which pnpm links into the project's agent
+# skill directories once approved. A skill is instructions an agent follows in every session, from
+# a third party, next to our own tracked skill. None is linked: `skills: false` records the
+# reviewed denial so the install stops asking. A new package that ships skills is listed after
+# install and needs the same decision.
+# https://pnpm.io/agent-skills
+permissions:
+  tsdown:
+    skills: false

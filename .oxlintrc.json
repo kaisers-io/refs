@@ -20,7 +20,12 @@
       "rules": {
         "vitest/no-importing-vitest-globals": "off",
         "vitest/prefer-to-be-falsy": "off",
-        "vitest/prefer-to-be-truthy": "off"
+        "vitest/prefer-to-be-truthy": "off",
+        // Added in oxlint 1.96 under `style`. Blank-line layout is the formatter's job, and the fix
+        // pads every test file by a line per statement group, pushing files past `max-lines`.
+        "vitest/padding-around-all": "off",
+        "vitest/padding-around-expect-groups": "off",
+        "vitest/padding-around-describe-blocks": "off"
       }
     }
   ],
