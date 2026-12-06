@@ -57,6 +57,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   redirection. `refs resolve` on an untracked url now prints the dry-run for that url; the others
   say what to pass, or name the `--help` that documents it.
 
+- **`package.json` and `SKILL.md` reads are bounded.** Workspace detection, identity
+  verification, entry points and `resolve --project` read each `package.json` whole, and `doctor`
+  read each installed `SKILL.md` whole; detection also read every candidate manifest twice, with no
+  limit on how many at once. Fifty `package.json` symlinks to one 20 MiB file took
+  `refs add --dry-run` to 2.7 GB of memory, and a FIFO in place of a project's `SKILL.md` made
+  `refs doctor` wait for a writer. These files are now read once each, as regular files of at most
+  4 MiB for a manifest or workspace declaration and 64 KiB for every installed skill copy, opened
+  non-blocking on POSIX (Windows has no such flag), and probed in batches of at most 16. A manifest
+  that is a FIFO, a device or over the cap is left out of the package list and reported as
+  `manifest_unreadable`, which marks the scan unreliable. A skill copy that is a FIFO, a device, a
+  directory, unreadable, or over 64 KiB gets a `doctor` warning naming its location instead of
+  counting as not installed.
+
 ## [0.19.3] - 2026-11-21
 
 ### Fixed

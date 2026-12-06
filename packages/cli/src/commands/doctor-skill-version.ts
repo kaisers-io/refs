@@ -1,5 +1,5 @@
+import { comparePlainVersions, errnoCode, readRegularFile } from '@kaisers-io/refs-core';
 import type { CheckResult } from './doctor-types.ts';
-import { comparePlainVersions } from '@kaisers-io/refs-core';
 
 // The version half of `refs doctor`'s `skill` check: reads `metadata.cli_version` out of one
 // installed copy and turns the comparison with the running CLI into a check result. Split out of
@@ -103,4 +103,38 @@ const buildSkillVersionCheck = (args: SkillVersionArgs): CheckResult => {
   };
 };
 
-export { buildSkillVersionCheck, skillCliVersionOf };
+// 64 KiB, for every installed copy; a real SKILL.md is a few. A project's copy is that project's
+// content, so a FIFO or a device there must not block the check or run on.
+const SKILL_MAX_BYTES = 65_536;
+// Something is at the resolved path, but it cannot be read as a skill file. Reported, never taken
+// for absence: another copy that is fine would otherwise make the whole check look clean.
+const UNREADABLE_SKILL_CODES: ReadonlySet<string | undefined> = new Set([
+  'EACCES',
+  'EFBIG',
+  'EISDIR',
+  'ENOTREGULAR',
+  'EPERM',
+]);
+
+/** The skill file's content; `undefined` when something is there that cannot be read as one. Any
+ * other failure — absence above all — is thrown, as `readFile` would. */
+const readSkillSource = async (path: string): Promise<string | undefined> => {
+  try {
+    return await readRegularFile(path, SKILL_MAX_BYTES);
+  } catch (error) {
+    if (UNREADABLE_SKILL_CODES.has(errnoCode(error))) {
+      return undefined;
+    }
+    throw error;
+  }
+};
+
+const UNREADABLE_SKILL = `could not be read as a file of at most ${SKILL_MAX_BYTES} bytes`;
+
+const unreadableSkillCheck = (args: { hint: string; label: string }): CheckResult => ({
+  detail: `the refs skill (${args.label}) ${UNREADABLE_SKILL} — reinstall it: ${args.hint}`,
+  name: 'skill',
+  status: 'warn',
+});
+
+export { buildSkillVersionCheck, readSkillSource, skillCliVersionOf, unreadableSkillCheck };

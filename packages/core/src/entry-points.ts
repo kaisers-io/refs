@@ -1,7 +1,8 @@
+import { MANIFEST_MAX_BYTES, readRegularFile } from './fs-bounded-read.ts';
 import { absenceIsInside, resolveInside } from './fs-containment.ts';
-import { readFile, stat } from 'node:fs/promises';
 import { MALFORMED_MANIFEST_REASON } from './workspaces-parse.ts';
 import { join } from 'node:path';
+import { stat } from 'node:fs/promises';
 
 // What a package's manifest DECLARES as its entry points, and what is actually there.
 //
@@ -224,7 +225,10 @@ const readEntryPoints = async (packageDir: string, expectedName: string): Promis
     return { entries: [], manifest: MANIFEST_FILE, reason: located.kind, status: 'unverifiable' };
   }
   try {
-    const manifest = JSON.parse(await readFile(located.real, 'utf8')) as Record<string, unknown>;
+    const manifest = JSON.parse(await readRegularFile(located.real, MANIFEST_MAX_BYTES)) as Record<
+      string,
+      unknown
+    >;
     if (manifest['name'] !== expectedName) {
       // The SAME parsed document that supplies the declarations has to be the one that identifies
       // the package. Verification read this manifest a moment earlier; a sync replacing it between

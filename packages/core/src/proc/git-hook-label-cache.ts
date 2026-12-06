@@ -29,7 +29,7 @@
 // global or system configuration file while refs runs, which is the same race as editing it a
 // moment after git read it — as is a file edited and restored within the inventory itself.
 
-import { constants } from 'node:fs';
+import { OPEN_FLAGS } from '../fs-bounded-read.ts';
 import { open } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
@@ -43,9 +43,6 @@ type Entry = {
 };
 
 const NOT_A_FILE = '\0not a regular file';
-
-// Non-blocking, so opening a FIFO does not wait for a writer. Windows has no such flag.
-const OPEN_FLAGS = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0);
 
 /** The path's snapshot, from ONE open file — what was checked is what was read. A path that
  * exists but cannot be opened is `NOT_A_FILE`: git cannot read it either, and refuses. */
