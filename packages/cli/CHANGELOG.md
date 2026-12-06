@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **The bundled `minimatch` moves from 11.0.9 to 11.0.10.** The release copies match options into
+  an object without a prototype, so a `__proto__` key is read as a plain key. refs passes no
+  options, so pattern matching is unchanged.
+
 ## [0.19.3] - 2026-11-21
 
 ### Fixed

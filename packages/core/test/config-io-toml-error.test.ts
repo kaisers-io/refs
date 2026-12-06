@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import type { TomlError } from 'smol-toml';
 import { join } from 'node:path';
 import { readConfig } from '../src/config-io.ts';
 import { resolveHome } from '../src/home.ts';
@@ -78,7 +77,7 @@ describe('a parser message whose excerpt is not where it is expected', () => {
       column: 3,
       line: 5,
       message: 'moved: 5:  url = "https://user:tok@example.com" then trailing prose',
-    } as TomlError;
+    };
 
     expect(tomlErrorSummary(moved)).toBe('could not be parsed (line 5, column 3)');
   });
@@ -90,7 +89,7 @@ describe('a parser message whose excerpt is not where it is expected', () => {
       column: 3,
       line: 5,
       message: 'Invalid TOML document: something\n\n5:  url = "…"\n',
-    } as TomlError;
+    };
 
     expect(tomlErrorSummary(ordinary)).toBe('Invalid TOML document: something (line 5, column 3)');
   });
