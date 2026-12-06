@@ -244,6 +244,7 @@ describe('cloneRepo argument hygiene', () => {
     await expect(cloneWith('full')).resolves.toStrictEqual([
       'clone',
       '-q',
+      '--template=',
       '-c',
       'core.hooksPath=/tmp/refs-unit-hooks',
       '--',
@@ -257,6 +258,7 @@ describe('cloneRepo argument hygiene', () => {
     await expect(cloneWith('blobless')).resolves.toStrictEqual([
       'clone',
       '-q',
+      '--template=',
       '-c',
       'core.hooksPath=/tmp/refs-unit-hooks',
       '--filter=blob:none',

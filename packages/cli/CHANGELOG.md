@@ -25,6 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   an object without a prototype, so a `__proto__` key is read as a plain key. refs passes no
   options, so pattern matching is unchanged.
 
+- **New managed checkouts skip git's init template.** `refs add` and the re-clone in `refs sync`
+  pass an empty `--template=`, so nothing from a template set through `init.templateDir` or
+  `GIT_TEMPLATE_DIR` is copied into the checkout: no configuration, hooks, filters or ignore
+  rules. Checkouts cloned earlier keep their local settings; remove and re-add a ref to drop them.
+
 ### Fixed
 
 - **Default-branch detection reads the remote ref, not git's abbreviation of it.** A repository

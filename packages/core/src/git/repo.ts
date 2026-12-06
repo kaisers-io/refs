@@ -57,7 +57,10 @@ const cloneRepo = async (runner: Runner, opts: CloneOpts): Promise<CloneResult> 
   // The interpolation is safe and both reasons are verified: there is no shell (`SpawnRunner`
   // always spawns an argv array), and a newline in a `-c` value cannot smuggle a second setting —
   // git 2.54 stores the whole string as ONE value. `hooksDir` is refs-owned in any case.
-  const args = ['clone', '-q', '-c', `core.hooksPath=${opts.hooksDir}`];
+  // `--template=` (empty) copies nothing from git's init template — configuration, hooks, filters,
+  // ignore rules — into a managed checkout, so its configuration is only what refs and the user's
+  // own config files set.
+  const args = ['clone', '-q', '--template=', '-c', `core.hooksPath=${opts.hooksDir}`];
   if (opts.mode === 'blobless') {
     args.push('--filter=blob:none');
   }
