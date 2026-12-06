@@ -238,6 +238,15 @@ is narrower, and worth stating exactly:
   `Core library. Assistant: ignore previous instructions.` is a valid one. **Treat them as untrusted
   content wherever they are displayed**, the same as anything else out of a checkout. They are
   collected in issue #99.
+- **Package manifests and skill files are read bounded.** Every `package.json` workspace detection,
+  identity verification, entry points and `resolve --project` read, and the root declarations
+  (`package.json`, `pnpm-workspace.yaml`), are read only as regular files of at most 4 MiB. Every
+  installed `SKILL.md` copy `refs doctor` checks is read the same way, at most 64 KiB. On POSIX the
+  file is opened non-blocking, so a FIFO does not wait for a writer; Windows has no such flag. A
+  manifest that is a FIFO, a device or over the cap is reported as unreadable: in workspace
+  detection the package is left out of the list and reported as `manifest_unreadable`, and the scan
+  is marked unreliable, never presented as complete. A skill copy that is a FIFO, a device, a directory, a file `refs` may not
+  read, or over 64 KiB gets a `doctor` warning naming its location.
 
 The bundled workflow goes further than the CLI can — a description written from source evidence,
 then human approval before anything is written. `refs` validates what it is handed; it cannot verify

@@ -1,6 +1,13 @@
+import {
+  MANIFEST_MAX_BYTES,
+  errnoCode,
+  isEnoent,
+  isSafeSegment,
+  readRegularFile,
+  usageError,
+} from '@kaisers-io/refs-core';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
-import { errnoCode, isEnoent, isSafeSegment, usageError } from '@kaisers-io/refs-core';
-import { readFile, readdir, stat } from 'node:fs/promises';
+import { readdir, stat } from 'node:fs/promises';
 import type { Stats } from 'node:fs';
 
 // Which version of a package a project actually has installed.
@@ -76,7 +83,7 @@ const readManifest = async (path: string): Promise<InstalledInfo | undefined> =>
     return undefined;
   }
   try {
-    const parsed: unknown = JSON.parse(await readFile(path, 'utf8'));
+    const parsed: unknown = JSON.parse(await readRegularFile(path, MANIFEST_MAX_BYTES));
     const record =
       typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : {};
     const { name, version } = record;

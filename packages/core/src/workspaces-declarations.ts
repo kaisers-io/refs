@@ -3,11 +3,11 @@
 // used. The distinction this module exists for: an ABSENT declaration is the normal state for
 // most repos and must never be reported as a failure, while a declaration that is present and
 // unreadable means the resulting scan may be missing packages.
+import { MANIFEST_MAX_BYTES, readRegularFile } from './fs-bounded-read.ts';
 import { collectPnpmPatternEntries, parseNpmWorkspaceEntries } from './workspaces-parse.ts';
 import type { DeclaredPattern } from './workspaces-parse.ts';
 import type { WorkspaceDiagnostic } from './workspaces-patterns.ts';
 import { join } from 'node:path';
-import { readFile } from 'node:fs/promises';
 import { resolveInside } from './fs-containment.ts';
 
 // A pattern collector's outcome: the patterns it found, plus whether the declaration was usable.
@@ -35,7 +35,7 @@ const readDeclarationFile = async (
     return { ok: false };
   }
   try {
-    return { content: await readFile(located.real, 'utf8'), ok: true };
+    return { content: await readRegularFile(located.real, MANIFEST_MAX_BYTES), ok: true };
   } catch {
     return { ok: false };
   }

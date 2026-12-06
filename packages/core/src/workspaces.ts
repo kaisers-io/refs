@@ -30,7 +30,7 @@ import type {
 // eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import { deduplicateAndSort, sortDiagnostics } from './workspaces-patterns.ts';
 import { isNegatedPattern, matchesPattern, negatedBody } from './workspaces-shapes.ts';
-import { partitionProbes, probePackageDir } from './workspaces-probe.ts';
+import { partitionProbes, probePackageDirs } from './workspaces-probe.ts';
 import { probeRootPackage, withoutClaimedRoot } from './workspaces-root.ts';
 import type { DeclaredPattern } from './workspaces-parse.ts';
 // eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
@@ -227,10 +227,8 @@ const detectWorkspacePackagesDetailed = async (repoDir: string): Promise<Workspa
   }
 
   const expansion = await expandPatterns(repoDir, declared);
-  const [root, expanded] = await Promise.all([
-    probeRootPackage(repoDir),
-    Promise.all(expansion.dirs.map((dir) => probePackageDir(repoDir, dir))),
-  ]);
+  const root = await probeRootPackage(repoDir);
+  const expanded = await probePackageDirs(repoDir, expansion.dirs);
   const partitioned = partitionProbes([...root, ...expanded]);
 
   return {

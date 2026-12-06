@@ -1,6 +1,7 @@
 // Probing one candidate directory into either a package or a diagnostic. Split from
 // `workspaces.ts` to keep each file focused: this one owns "what is at this path", while
 // `workspaces.ts` owns pattern expansion and orchestration.
+import { MANIFEST_MAX_BYTES, assertRegularFile, readRegularFile } from './fs-bounded-read.ts';
 import type {
   PackageManifestInfo,
   Place,
@@ -9,9 +10,9 @@ import type {
 } from './workspaces-patterns.ts';
 import { extractPackageName, extractPackageVersion } from './workspaces-parse.ts';
 import { join, posix } from 'node:path';
-import { readFile, readdir } from 'node:fs/promises';
 import { CURRENT_DIR_SEGMENT } from './workspaces-shapes.ts';
 import type { Dirent } from 'node:fs';
+import { readdir } from 'node:fs/promises';
 import { resolveInside } from './fs-containment.ts';
 // eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import { toWorkspacePackage } from './workspaces-patterns.ts';
@@ -35,7 +36,10 @@ const readPackageInfo = async (
     return undefined;
   }
   try {
-    const data = JSON.parse(await readFile(located.real, 'utf8')) as Record<string, unknown>;
+    const data = JSON.parse(await readRegularFile(located.real, MANIFEST_MAX_BYTES)) as Record<
+      string,
+      unknown
+    >;
     return { name: extractPackageName(data), version: extractPackageVersion(data) };
   } catch {
     return undefined;
@@ -65,6 +69,28 @@ const probePackageDir = async (repoDir: string, packageDir: string): Promise<Pro
   }
   return { pkg };
 };
+
+// At most this many candidates are probed at once. A pattern can select any number of them, and
+// an unbounded fan-out holds a descriptor and a manifest per candidate at the same time.
+const PROBE_CONCURRENCY = 16;
+
+/** `probe` over `items`, in order, at most `PROBE_CONCURRENCY` at a time. */
+const mapBounded = async <Item, Result>(
+  items: readonly Item[],
+  probe: (item: Item) => Promise<Result>,
+): Promise<Result[]> => {
+  const results: Result[] = [];
+  for (let start = 0; start < items.length; start += PROBE_CONCURRENCY) {
+    const batch = items.slice(start, start + PROBE_CONCURRENCY);
+    // eslint-disable-next-line no-await-in-loop -- one bounded batch at a time, see above
+    results.push(...(await Promise.all(batch.map((item) => probe(item)))));
+  }
+  return results;
+};
+
+/** Every candidate directory probed, bounded as `mapBounded` describes. */
+const probePackageDirs = (repoDir: string, packageDirs: readonly string[]): Promise<ProbedDir[]> =>
+  mapBounded(packageDirs, (packageDir) => probePackageDir(repoDir, packageDir));
 
 /** Declared versions, keyed by the package path they were read at. A probe with a package but no
  * version simply contributes nothing — see `WorkspaceScan.versions`. */
@@ -121,8 +147,10 @@ const probeCandidateDir = async (repoDir: string, dirPath: string): Promise<Cand
   if (located.kind !== 'inside') {
     return 'rejected';
   }
+  // Opened and type-checked, not read: `probePackageDir` reads it once, under the size cap, and
+  // reports it unreadable there if it is too large.
   try {
-    await readFile(located.real, 'utf8');
+    await assertRegularFile(located.real);
     return 'manifest';
   } catch {
     return 'rejected';
@@ -145,17 +173,15 @@ const tryReaddir = async (path: string): Promise<{ code: string } | { entries: D
 // manifest is not a package at all and reports nothing.
 /** An options object rather than four positional arguments: the suffix joined the other three when
  * a wildcard stopped having to sit in the last segment, and four positionals exceed the repo's
- * parameter limit. */
+ * parameter limit. Bounded as `mapBounded` describes. */
 const probeAll = (opts: {
   entries: readonly Dirent[];
   fullPath: string;
   repoDir: string;
   suffix: string;
 }): Promise<CandidateProbe[]> =>
-  Promise.all(
-    opts.entries.map((entry) =>
-      probeCandidateDir(opts.repoDir, join(opts.fullPath, entry.name, opts.suffix)),
-    ),
+  mapBounded(opts.entries, (entry) =>
+    probeCandidateDir(opts.repoDir, join(opts.fullPath, entry.name, opts.suffix)),
   );
 
 // The entry names whose probe result satisfies `keep`, in input order.
@@ -195,10 +221,8 @@ const probeChildren = async (opts: {
           path: posix.join(baseDir === CURRENT_DIR_SEGMENT ? '' : baseDir, name),
         };
 
-  const [probes, linkProbes] = await Promise.all([
-    probeAll({ entries: dirs, fullPath, repoDir, suffix }),
-    probeAll({ entries: symlinks, fullPath, repoDir, suffix }),
-  ]);
+  const probes = await probeAll({ entries: dirs, fullPath, repoDir, suffix });
+  const linkProbes = await probeAll({ entries: symlinks, fullPath, repoDir, suffix });
 
   return {
     diagnostics: [
@@ -218,10 +242,13 @@ const probeChildren = async (opts: {
 
 export {
   MISSING_DIR_CODES,
+  PROBE_CONCURRENCY,
+  mapBounded,
   partitionProbes,
   probeCandidateDir,
   probeChildren,
   probePackageDir,
+  probePackageDirs,
   tryReaddir,
 };
 export type { ExpandResult, ProbedDir };

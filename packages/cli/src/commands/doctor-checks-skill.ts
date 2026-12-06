@@ -1,5 +1,10 @@
-import { buildSkillVersionCheck, skillCliVersionOf } from './doctor-skill-version.ts';
-import { readFile, readdir, realpath } from 'node:fs/promises';
+import {
+  buildSkillVersionCheck,
+  readSkillSource,
+  skillCliVersionOf,
+  unreadableSkillCheck,
+} from './doctor-skill-version.ts';
+import { readdir, realpath } from 'node:fs/promises';
 import type { CheckResult } from './doctor-types.ts';
 import type { CliContext } from '../context.ts';
 import { activeCodexPluginVersionOf } from './doctor-skill-plugin-version.ts';
@@ -209,19 +214,20 @@ type FoundSkill = {
   hint: string;
   label: string;
   realPath: string;
-  source: string;
+  /** `undefined`: something is there, but not a skill file `readSkillSource` will read. */
+  source: string | undefined;
 };
 
-/** `realpath` before `readFile` so a symlinked install can be recognised as one copy rather than
- * several. A throw is never a problem to report: an absent path (the usual case — nobody has all
- * five) and an unreadable one both mean "nothing to compare here", and an install that exists
- * nowhere falls through to `notFoundOf` below. Read-only throughout: `refs` writes nothing outside
- * `REFS_HOME`, and this check touches no path with anything but `realpath`/`readFile`. */
+/** `realpath` before the read so a symlinked install can be recognised as one copy rather than
+ * several. An absent path (the usual case — nobody has all five) means "nothing to compare
+ * here", and an install that exists nowhere falls through to `notFoundOf` below. Something present
+ * that cannot be read as a skill file is reported instead (`readSkillSource`). Read-only
+ * throughout: `refs` writes nothing outside `REFS_HOME`. */
 const readSkillAt = async (candidate: SkillCandidate): Promise<FoundSkill | undefined> => {
   const { hint, label, path } = candidate;
   try {
-    const resolved = await realpath(path);
-    return { hint, label, realPath: resolved, source: await readFile(resolved, 'utf8') };
+    const realPath = await realpath(path);
+    return { hint, label, realPath, source: await readSkillSource(realPath) };
   } catch {
     return undefined;
   }
@@ -272,12 +278,14 @@ const checkSkill = async (ctx: CliContext): Promise<CheckResult> => {
   const candidates = [...skillCandidatesOf(ctx), ...plugins];
   const found = await Promise.all(candidates.map((candidate) => readSkillAt(candidate)));
   const checks = uniqueByRealPath(found.filter((entry) => entry !== undefined)).map((entry) =>
-    buildSkillVersionCheck({
-      cliVersion: ctx.cliVersion,
-      hint: entry.hint,
-      label: entry.label,
-      skillVersion: skillCliVersionOf(entry.source),
-    }),
+    entry.source === undefined
+      ? unreadableSkillCheck(entry)
+      : buildSkillVersionCheck({
+          cliVersion: ctx.cliVersion,
+          hint: entry.hint,
+          label: entry.label,
+          skillVersion: skillCliVersionOf(entry.source),
+        }),
   );
   const pluginCache = codexRoot === undefined ? [] : [pluginCacheDisplayOf(codexRoot)];
   const searched = new Set([...candidates.map((candidate) => candidate.display), ...pluginCache]);
