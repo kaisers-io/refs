@@ -130,14 +130,14 @@ const dirtyCleanupSteps = (dir: string): CommandSpec[] => [
   gitSpec('git clean -fd', ['clean', '-fd'], dir),
 ];
 
-// Hard-resets `dir` to `origin/<branch>`: `checkout -B` + `reset --hard` handle force-pushes and
-// stray local commits on tracked files.
+// Hard-resets `dir` to `refs/remotes/origin/<branch>^{commit}`: `checkout -B` + `reset --hard`
+// handle force-pushes and stray local commits on tracked files.
 //
 // A dirty checkout is scrubbed BEFORE `checkout -B`, not after: an untracked local file whose path
 // the fetched branch now tracks makes `checkout -B` refuse to overwrite it, so the restore path
 // would throw exactly when it is needed. `reset --hard HEAD` clears tracked-file modifications
 // blocking the checkout, `clean -fd` clears the untracked collider, and only then do
-// `checkout -B` + `reset --hard origin/<branch>` run.
+// `checkout -B` + `reset --hard refs/remotes/origin/<branch>^{commit}` run.
 const hardResetToBranch = async (
   runner: Runner,
   opts: { dir: string; branch: string; dirty: boolean },
@@ -147,9 +147,13 @@ const hardResetToBranch = async (
   if (dirty) {
     steps.push(...dirtyCleanupSteps(dir));
   }
+  // `origin/<branch>` is refused as ambiguous once a tag of that name exists, and so is the full
+  // ref once a tag is named after IT (`refs/tags/refs/remotes/origin/main`). Peeling with
+  // `^{commit}` makes git resolve it as a revision, where the full ref wins over the tag.
+  const remote = `refs/remotes/origin/${branch}^{commit}`;
   steps.push(
-    gitSpec('git checkout -B', ['checkout', '-B', branch, `origin/${branch}`], dir),
-    gitSpec('git reset --hard', ['reset', '--hard', `origin/${branch}`], dir),
+    gitSpec('git checkout -B', ['checkout', '-B', branch, remote], dir),
+    gitSpec('git reset --hard', ['reset', '--hard', remote], dir),
   );
   for (const step of steps) {
     // eslint-disable-next-line no-await-in-loop -- git steps are order-dependent; each must complete before the next runs
@@ -160,7 +164,8 @@ const hardResetToBranch = async (
 /**
  * Runs the sync sequence under the caller's per-ref lock: guard against an unmanaged
  * checkout, fetch, refresh `origin/HEAD` and re-detect the default branch (rename →
- * `branchRenamedTo`), snapshot dirtiness, then hard-reset to `origin/<branch>` — see
+ * `branchRenamedTo`), snapshot dirtiness, then hard-reset to
+ * `refs/remotes/origin/<branch>^{commit}` — see
  * `buildSyncResult` (sync-result.ts) for the status/warning semantics.
  */
 const syncRef = async (runner: Runner, opts: SyncOpts): Promise<SyncResult> => {

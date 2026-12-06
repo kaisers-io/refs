@@ -44,10 +44,12 @@ const scriptSyncRefUntilHead = (runner: FakeRunner, hooksDir: string, finalSha: 
   runner.expect('git rev-parse HEAD', { stdout: `${OLD_SHA}\n` });
   runner.expect('git fetch --prune --tags origin', {});
   runner.expect('git remote set-head origin --auto', {});
-  runner.expect('git symbolic-ref --short refs/remotes/origin/HEAD', { stdout: 'origin/main\n' });
+  runner.expect('git symbolic-ref refs/remotes/origin/HEAD', {
+    stdout: 'refs/remotes/origin/main\n',
+  });
   runner.expect('git status --porcelain', { stdout: '' });
-  runner.expect('git checkout -B main origin/main', {});
-  runner.expect('git reset --hard origin/main', {});
+  runner.expect('git checkout -B main refs/remotes/origin/main^{commit}', {});
+  runner.expect('git reset --hard refs/remotes/origin/main^{commit}', {});
   runner.expect('git rev-parse HEAD', { stdout: `${finalSha}\n` });
 };
 

@@ -67,3 +67,28 @@ describe('refs sync: upstream default-branch rename (missing checkout)', () => {
     SLOW_IO_TIMEOUT_MS,
   );
 });
+
+describe('refs sync: upstream HEAD names a branch git will not accept (missing checkout)', () => {
+  it(
+    'fails the ref and keeps the configured default branch',
+    async () => {
+      expect.hasAssertions();
+      await withResetExitCode(() =>
+        withTempHome(async (homeDir) => {
+          const { added, ctx, fixture, home, stdout } = await setupSyncedRef(homeDir);
+          await gitFor(fixture.dir, ['update-ref', 'refs/heads/-x', 'HEAD']);
+          await gitFor(fixture.dir, ['symbolic-ref', 'HEAD', 'refs/heads/-x']);
+          await rm(added.dest, { force: true, recursive: true });
+
+          const result = await runSyncJson(ctx, stdout, { refKeys: [added.key] });
+
+          const item = result.data.results.find((entry) => entry.key === added.key);
+          expect(item?.status).toBe('failed');
+          const config = await readConfig(home);
+          expect(config.refs[added.key]?.default_branch).toBe('main');
+        }),
+      );
+    },
+    SLOW_IO_TIMEOUT_MS,
+  );
+});
