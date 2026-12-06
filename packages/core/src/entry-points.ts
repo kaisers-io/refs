@@ -1,4 +1,6 @@
+import { ENTRY_POINT_BUDGET, boundedEntries, charge, fits } from './entry-points-budget.ts';
 import { MANIFEST_MAX_BYTES, readRegularFile } from './fs-bounded-read.ts';
+import type { Target, Walk } from './entry-points-budget.ts';
 import { absenceIsInside, resolveInside } from './fs-containment.ts';
 import { MALFORMED_MANIFEST_REASON } from './workspaces-parse.ts';
 import { join } from 'node:path';
@@ -45,8 +47,8 @@ type TargetNode =
 type EntryPoint = { from: string; subpath: string; value: TargetNode };
 
 /** `status` is about reading the DECLARATION, not about the package's health and not about whether
- * every target was found. `unverifiable` means the manifest could not be read or parsed — never an
- * empty `entries` presented as "this package declares none". */
+ * every target was found. `unverifiable` means the manifest could not be read or parsed, or declares
+ * more than this reports on — never an empty `entries` presented as "this package declares none". */
 type EntryPoints = {
   entries: EntryPoint[];
   manifest: string;
@@ -58,6 +60,7 @@ const MANIFEST_FILE = 'package.json';
 // A declaration nested deeper than this is not something this reports on; it says so rather than
 // walking further.
 const MAX_DEPTH = 8;
+const PROBE_CONCURRENCY = 64;
 
 /** A relative target this will inspect: `./` plus a path, with nothing that would make a naive join
  * look somewhere else.
@@ -109,27 +112,30 @@ const observe = async (packageDir: string, target: string): Promise<TargetObserv
 /** The two container shapes, each preserving what gives it meaning: alternatives keep their order
  * because Node takes the first string, conditions keep theirs because resolution walks them in
  * order. */
-const containerFor = async (
-  packageDir: string,
-  value: object,
-  depth: number,
-): Promise<TargetNode> =>
+const containerFor = (walk: Walk, value: object, depth: number): TargetNode =>
   Array.isArray(value)
     ? {
-        alternatives: await Promise.all(value.map((item) => nodeFor(packageDir, item, depth + 1))),
+        alternatives: fits(walk, value).map((item) => nodeFor(walk, item, depth + 1)),
         kind: 'alternatives',
       }
     : {
-        branches: await Promise.all(
-          Object.entries(value).map(async ([condition, nested]) => ({
-            condition,
-            value: await nodeFor(packageDir, nested, depth + 1),
-          })),
-        ),
+        branches: boundedEntries(walk, value).map(([condition, nested]) => ({
+          condition,
+          value: nodeFor(walk, nested, depth + 1),
+        })),
         kind: 'conditions',
       };
 
-const nodeFor = async (packageDir: string, value: unknown, depth: number): Promise<TargetNode> => {
+/** A target, recorded for probing once the whole declaration is known to be within budget. */
+const targetFor = (walk: Walk, value: string): Target => {
+  const target: Target = { kind: 'target', observed: 'not_checked', target: value };
+  walk.targets.push(target);
+  return target;
+};
+
+/** The declaration's structure, built without touching the filesystem. */
+const nodeFor = (walk: Walk, value: unknown, depth: number): TargetNode => {
+  charge(walk);
   if (value === null) {
     // A legal declaration, and a meaningful one: it excludes a subpath a pattern would otherwise
     // cover. Dropping it would report the opposite of what the manifest says.
@@ -139,10 +145,10 @@ const nodeFor = async (packageDir: string, value: unknown, depth: number): Promi
     return { kind: 'unsupported', reason: 'nested deeper than this reports on' };
   }
   if (typeof value === 'string') {
-    return { kind: 'target', observed: await observe(packageDir, value), target: value };
+    return targetFor(walk, value);
   }
   return typeof value === 'object'
-    ? containerFor(packageDir, value, depth)
+    ? containerFor(walk, value, depth)
     : { kind: 'unsupported', reason: `unexpected ${typeof value}` };
 };
 
@@ -153,19 +159,12 @@ const nodeFor = async (packageDir: string, value: unknown, depth: number): Promi
  * Node. Each keeps the field it came from, so nobody has to infer it from position. */
 const LEGACY_FIELDS = ['main', 'module', 'types', 'typings'] as const;
 
-const legacyEntries = (
-  packageDir: string,
-  manifest: Record<string, unknown>,
-): Promise<EntryPoint[]> => {
-  const declared = LEGACY_FIELDS.filter((field) => typeof manifest[field] === 'string');
-  return Promise.all(
-    declared.map(async (field) => ({
-      from: field,
-      subpath: '.',
-      value: await nodeFor(packageDir, normalizeLegacy(manifest[field] as string), 0),
-    })),
-  );
-};
+const legacyEntries = (walk: Walk, manifest: Record<string, unknown>): EntryPoint[] =>
+  LEGACY_FIELDS.filter((field) => typeof manifest[field] === 'string').map((field) => ({
+    from: field,
+    subpath: '.',
+    value: nodeFor(walk, normalizeLegacy(manifest[field] as string), 0),
+  }));
 
 /** `main` is written without the `./` that `exports` requires — `dist/index.js` and
  * `./dist/index.js` name the same file — so a bare relative path is brought to the one form the
@@ -180,10 +179,10 @@ const normalizeLegacy = (target: string): string =>
     ? target
     : `./${target}`;
 
-const exportEntries = async (packageDir: string, exported: unknown): Promise<EntryPoint[]> => {
+const exportEntries = (walk: Walk, exported: unknown): EntryPoint[] => {
   if (typeof exported === 'string' || Array.isArray(exported)) {
     // The sugar form: `exports` is the `.` target itself.
-    return [{ from: 'exports', subpath: '.', value: await nodeFor(packageDir, exported, 0) }];
+    return [{ from: 'exports', subpath: '.', value: nodeFor(walk, exported, 0) }];
   }
   if (exported === undefined) {
     return [];
@@ -192,21 +191,44 @@ const exportEntries = async (packageDir: string, exported: unknown): Promise<Ent
     // A declaration this does not interpret is still a declaration. Dropping it would turn
     // `"exports": 42` into the assertion that this package declares no entry points — the same
     // shape nested under `"."` already reports itself as unsupported.
-    return [{ from: 'exports', subpath: '.', value: await nodeFor(packageDir, exported, 0) }];
+    return [{ from: 'exports', subpath: '.', value: nodeFor(walk, exported, 0) }];
   }
-  const keys = Object.keys(exported);
+  const entries = boundedEntries(walk, exported);
   // A map whose keys are conditions rather than subpaths is also the `.` target. The distinction
   // is npm's own: a subpath starts with `.`.
-  if (keys.length > 0 && !keys.some((key) => key.startsWith('.'))) {
-    return [{ from: 'exports', subpath: '.', value: await nodeFor(packageDir, exported, 0) }];
+  if (entries.length > 0 && !entries.some(([key]) => key.startsWith('.'))) {
+    return [{ from: 'exports', subpath: '.', value: nodeFor(walk, exported, 0) }];
   }
-  return Promise.all(
-    Object.entries(exported).map(async ([subpath, value]) => ({
-      from: 'exports',
-      subpath,
-      value: await nodeFor(packageDir, value, 0),
-    })),
-  );
+  return entries.map(([subpath, value]) => ({
+    from: 'exports',
+    subpath,
+    value: nodeFor(walk, value, 0),
+  }));
+};
+
+/** Observes every collected target, a few at a time: the walk already bounded how many there are,
+ * and this bounds how many are in flight. */
+const probeAll = async (packageDir: string, targets: Target[]): Promise<void> => {
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    for (let item = targets[next]; item !== undefined; item = targets[next]) {
+      next += 1;
+      // eslint-disable-next-line no-await-in-loop -- the worker count is what bounds concurrency
+      item.observed = await observe(packageDir, item.target);
+    }
+  };
+  await Promise.all(Array.from({ length: PROBE_CONCURRENCY }, worker));
+};
+
+/** The declaration within budget, with every target observed; throws past the budget. */
+const declared = async (
+  packageDir: string,
+  manifest: Record<string, unknown>,
+): Promise<EntryPoint[]> => {
+  const walk: Walk = { remaining: ENTRY_POINT_BUDGET, targets: [] };
+  const entries = [...exportEntries(walk, manifest['exports']), ...legacyEntries(walk, manifest)];
+  await probeAll(packageDir, walk.targets);
+  return entries;
 };
 
 /** Every entry point a package declares, with what is at each target.
@@ -242,16 +264,13 @@ const readEntryPoints = async (packageDir: string, expectedName: string): Promis
       };
     }
     return {
-      entries: [
-        ...(await exportEntries(packageDir, manifest['exports'])),
-        ...(await legacyEntries(packageDir, manifest)),
-      ],
+      entries: await declared(packageDir, manifest),
       manifest: MANIFEST_FILE,
       status: 'complete',
     };
   } catch (error) {
-    // Valid JSON is not the same as a manifest this can read. Either way the answer is "could not
-    // look", never an empty list presented as "declares none".
+    // Valid JSON is not the same as a manifest this can read, and a declaration past the budget is
+    // not one this reads either. Each answer is "could not look", never "declares none".
     return {
       entries: [],
       manifest: MANIFEST_FILE,

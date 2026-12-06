@@ -70,6 +70,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   directory, unreadable, or over 64 KiB gets a `doctor` warning naming its location instead of
   counting as not installed.
 
+- **`refs resolve` bounds the work it does on a package's entry-point declaration.** Every
+  declared target cost a probe, and every node a place in the reply, with no limit on how many: a
+  manifest declaring 20 000 subpaths took over a gigabyte of memory. A declaration past 16 384
+  nodes, about three times the largest real one measured, is now reported as
+  `entry_points.status: "unverifiable"` with `reason: "entry_points_budget_exceeded"` before any
+  target is probed, and targets are probed a bounded number at a time.
+
 ## [0.19.3] - 2026-11-21
 
 ### Fixed
