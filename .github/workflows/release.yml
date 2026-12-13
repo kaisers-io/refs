@@ -39,7 +39,7 @@ jobs:
       # release pipeline always installs clean. `package-manager-cache: false` says the same to
       # setup-node, whose automatic cache only engages today when `packageManager` names npm (this
       # repository names pnpm): the intent should not rest on that detection staying as it is.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .node-version, package-manager-cache: false }
       - name: Guard — tag matches packages/cli/package.json version
         # `github.ref_name` is attacker-controlled text once the repo is public (anyone who can
@@ -243,7 +243,7 @@ jobs:
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           # Nothing is installed in this job, so there is nothing to cache — and a cache restore
@@ -309,7 +309,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .node-version, package-manager-cache: false }
       - name: Wait until the registry serves this version to npm install
         # Polls the abbreviated package document, the one `npm install` reads. `npm view` reads the
