@@ -14,6 +14,7 @@ import { strictEqual, throws } from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { test } from 'node:test';
 import { tmpdir } from 'node:os';
 
@@ -167,6 +168,23 @@ const isAlive = (pid) => {
   }
 };
 
+// A killed process stays visible to `kill(pid, 0)` as a zombie until its new parent reaps it, so a
+// check made right after the kill can see a process that is already dead. Poll for a bounded time;
+// a process that was never killed (`sleep 30`) is still alive when the wait runs out.
+const DEATH_POLL_MS = 20;
+const DEATH_WAIT_MS = 2000;
+
+const diesBy = async (pid, deadline) => {
+  if (!isAlive(pid)) {
+    return true;
+  }
+  if (Date.now() >= deadline) {
+    return false;
+  }
+  await sleep(DEATH_POLL_MS);
+  return diesBy(pid, deadline);
+};
+
 test('a timeout kills commands running in a process group of their own', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'tree-'));
   const pidFile = join(dir, 'pid');
@@ -175,7 +193,7 @@ test('a timeout kills commands running in a process group of their own', async (
   const outcome = await execWithTimeout('bash', ['-c', script], { stderr: [], timeoutMs: 500 });
   const grandchild = Number(await readFile(pidFile, 'utf8'));
   strictEqual(outcome.timedOut, true);
-  strictEqual(isAlive(grandchild), false);
+  strictEqual(await diesBy(grandchild, Date.now() + DEATH_WAIT_MS), true);
 });
 
 test('a timeout whose process tree cannot be listed still ends the run, and says why', async () => {
