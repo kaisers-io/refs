@@ -5,10 +5,10 @@ useful thing you can do before writing code is open an issue and describe the pr
 
 ## Requirements
 
-- **Node.js `>=24.2`** is the supported floor for the published CLI, verified in CI against the
+- **Node.js `>=26`** is the supported floor for the published CLI, verified in CI against the
   built bundle rather than only the source.
-- **Node 24.21** for development (see `.node-version`). The bundler needs a newer interpreter than
-  the floor, so CI builds on the pin and then re-runs the checks on the floor.
+- **Node 26.15** for development (see `.node-version`). Releases are built on the pin, so CI builds
+  on the pin and then re-runs the checks on the floor.
 - **pnpm 12 or newer** (`corepack enable` picks up the pinned version automatically). The
   published CLI has no pnpm requirement of its own.
 
@@ -43,7 +43,7 @@ Run the full check. It must pass:
 pnpm check                 # lint + format check + typecheck + tests with the coverage gate
 ```
 
-That is exactly what CI runs, on Linux, macOS and Windows, and once more each on the Node 24.2
+That is exactly what CI runs, on Linux, macOS and Windows, and once more each on the Node 26.0
 floor and on the newest Node LTS line (26). CI runs more jobs around it;
 [What CI runs](#what-ci-runs) lists every one.
 
@@ -99,7 +99,7 @@ that directory it is `node bin/refs.mjs <args>`; from the repository root,
 | Workflow / job | When | What it does |
 | --- | --- | --- |
 | `ci` / `check` | pull request, push to `main` | `pnpm check`, coverage gate included except on Windows, and the eval graders' negative controls (`scripts/skill-evals/cases.test.mjs`) on Linux, macOS and Windows |
-| `ci` / `check (node floor)` | pull request, push to `main` | builds on the development Node, switches to Node 24.2.0, runs `pnpm check`, then smoke-tests the built `dist/refs.mjs`: `--version`, `init`, and `doctor --json` reporting its `node` check as `ok` |
+| `ci` / `check (node floor)` | pull request, push to `main` | builds on the development Node, switches to Node 26.0.0, runs `pnpm check`, then smoke-tests the built `dist/refs.mjs`: `--version`, `init`, and `doctor --json` reporting its `node` check as `ok` |
 | `ci` / `check (node 26)` | pull request, push to `main` | `pnpm check` on the newest Node LTS line, then builds and runs the bundle's `--version` |
 | `ci` / `versions` | pull request, push to `main` | `node scripts/versions.mjs --check` (the files carrying the released version agree), its tests, and the tests of the Codex eval grader adapter and the repair graders, all without `pnpm install` |
 | `ci` / `zizmor` | pull request, push to `main` | audits the workflows and `dependabot.yml` with zizmor at the pinned version, online audits included |

@@ -39,7 +39,7 @@ jobs:
       # release pipeline always installs clean. `package-manager-cache: false` says the same to
       # setup-node, whose automatic cache only engages today when `packageManager` names npm (this
       # repository names pnpm): the intent should not rest on that detection staying as it is.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .node-version, package-manager-cache: false }
       - name: Guard — tag matches packages/cli/package.json version
         # `github.ref_name` is attacker-controlled text once the repo is public (anyone who can
@@ -243,7 +243,7 @@ jobs:
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           # Nothing is installed in this job, so there is nothing to cache — and a cache restore
@@ -251,7 +251,7 @@ jobs:
           package-manager-cache: false
           # Required for npm's Trusted Publishing (OIDC) exchange to target the right registry —
           # npm CLI >= 11.5.1 is required, which is what ships with the pinned Node version above
-          # (verified from the Node.js release metadata: node v24.21.0 bundles npm 11.19.0).
+          # (verified from the Node.js release metadata: node v26.15.1 bundles npm 11.21.3).
           registry-url: 'https://registry.npmjs.org'
       - name: Download the CLI bundle built by the unprivileged verify job
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -309,7 +309,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .node-version, package-manager-cache: false }
       - name: Wait until the registry serves this version to npm install
         # Polls the abbreviated package document, the one `npm install` reads. `npm view` reads the

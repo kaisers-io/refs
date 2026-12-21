@@ -33,39 +33,15 @@ const checkGit = async (ctx: CliContext): Promise<CheckResult> => {
   return { detail, name: 'git', status: 'fail' };
 };
 
-const NODE_VERSION_PATTERN = /^v(?<major>\d+)\.(?<minor>\d+)/u;
-const MIN_SUPPORTED_MAJOR = 24;
-const MIN_SUPPORTED_MINOR = 2;
+const NODE_VERSION_PATTERN = /^v(?<major>\d+)\./u;
+const MIN_SUPPORTED_MAJOR = 26;
 
-type ParsedNodeVersion = {
-  major: number;
-  minor: number;
-};
-
-// Parses only the major/minor out of `process.version` (e.g. `v24.2.0`) — deliberately without a
-// `semver` dependency: the supported range (`>=24.2`, open-ended — see the rationale comment in
-// packages/cli/bin/refs.mjs) only ever needs major/minor comparison, never patch or prerelease
-// handling.
-const parseNodeVersion = (version: string): ParsedNodeVersion | undefined => {
-  const match = NODE_VERSION_PATTERN.exec(version);
-  const majorText = match?.groups?.['major'];
-  const minorText = match?.groups?.['minor'];
-  if (majorText === undefined || minorText === undefined) {
-    return undefined;
-  }
-  return { major: Number(majorText), minor: Number(minorText) };
-};
-
-// `>=24.2` is open-ended: any major above 24 is accepted outright, major 24 needs minor >= 2,
-// and anything below that (older 24.x minors, or any earlier major) is rejected.
-const satisfiesSupportedRange = (parsed: ParsedNodeVersion | undefined): boolean => {
-  if (parsed === undefined) {
-    return false;
-  }
-  if (parsed.major > MIN_SUPPORTED_MAJOR) {
-    return true;
-  }
-  return parsed.major === MIN_SUPPORTED_MAJOR && parsed.minor >= MIN_SUPPORTED_MINOR;
+// The supported range is `>=26`, open-ended (see the rationale comment in
+// packages/cli/bin/refs.mjs), so only the major of `process.version` (e.g. `v26.0.0`) matters —
+// deliberately without a `semver` dependency. An unparseable version is rejected.
+const satisfiesSupportedRange = (version: string): boolean => {
+  const majorText = NODE_VERSION_PATTERN.exec(version)?.groups?.['major'];
+  return majorText !== undefined && Number(majorText) >= MIN_SUPPORTED_MAJOR;
 };
 
 // Reads `ctx.nodeVersion` — never `process.version` directly — per `context.ts`'s own invariant
@@ -74,11 +50,11 @@ const satisfiesSupportedRange = (parsed: ParsedNodeVersion | undefined): boolean
 // ever observing whatever interpreter the test happens to run under.
 const checkNode = (ctx: CliContext): CheckResult => {
   const { nodeVersion: version } = ctx;
-  if (satisfiesSupportedRange(parseNodeVersion(version))) {
+  if (satisfiesSupportedRange(version)) {
     return { detail: version, name: 'node', status: 'ok' };
   }
   return {
-    detail: `${version} does not satisfy the required range >=24.2`,
+    detail: `${version} does not satisfy the required range >=26`,
     name: 'node',
     status: 'fail',
   };

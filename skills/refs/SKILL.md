@@ -30,7 +30,7 @@ any command.
 
 - **The command was not found** — `refs: command not found`, `zsh: command not found: refs`,
   Windows' `'refs' is not recognized`, or whatever the shell says → the CLI isn't installed.
-  Check `node --version` first; refs needs Node.js `>=24.2`, and on a mismatched runtime that
+  Check `node --version` first; refs needs Node.js `>=26`, and on a mismatched runtime that
   is the real problem rather than a failed install — say so and point at the official
   installer at <https://nodejs.org/en/download>. Otherwise the CLI is published on npm as
   `@kaisers-io/refs`: print `npm i -g @kaisers-io/refs@<cli_version>` and stop. Re-run

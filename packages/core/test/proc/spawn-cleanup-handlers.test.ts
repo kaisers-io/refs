@@ -13,7 +13,11 @@ type SignalListener = (signal: NodeJS.Signals) => void;
 
 const CLEANUP_SIGNALS: readonly NodeJS.Signals[] = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 
-const listenersFor = (signal: NodeJS.Signals): SignalListener[] => process.listeners(signal);
+// @types/node 26 types `process.listeners` per signal name, so a `NodeJS.Signals` union argument
+// yields a union of per-signal listener tuples that no single listener type accepts. Every signal
+// listener is called with the signal name, so widening back to one listener type is sound.
+const listenersFor = (signal: NodeJS.Signals): SignalListener[] =>
+  process.listeners(signal) as SignalListener[];
 
 // Install once at module scope and capture the listeners it added by diffing around the call —
 // the module deliberately does not export its handlers, and invoking them via a real signal (or
