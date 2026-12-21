@@ -519,7 +519,7 @@ refs doctor --json
   "data": {
     "checks": [
       { "name": "git", "status": "ok", "detail": "git version 2.50.1 (Apple Git-155)" },
-      { "name": "node", "status": "ok", "detail": "v24.12.0" },
+      { "name": "node", "status": "ok", "detail": "v26.15.1" },
       {
         "name": "config",
         "status": "ok",

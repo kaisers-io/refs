@@ -33,3 +33,10 @@ strictDepBuilds: true
 permissions:
   tsdown:
     skills: false
+
+# Reviewed exceptions to pnpm's minimum release age, as exact `name@version`, for releases taken
+# deliberately before they aged in. Each entry is inert once its version is older than the window;
+# drop it at the next dependency update.
+minimumReleaseAgeExclude:
+  - vite@8.4.5
+  - minimatch@11.0.20

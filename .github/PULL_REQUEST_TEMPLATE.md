@@ -26,7 +26,7 @@ $ pnpm check
 
 ## Checklist
 
-- [ ] `pnpm check` passes locally on Node 24 (lint, format, typecheck, tests)
+- [ ] `pnpm check` passes locally on Node 26 (lint, format, typecheck, tests)
 - [ ] No configuration was loosened to make a check pass
 - [ ] Behavior changes are covered by a test that fails without the fix
 - [ ] If CLI output changed, `docs/commands.md` was updated to match **character for character**

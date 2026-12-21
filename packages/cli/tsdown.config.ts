@@ -45,5 +45,5 @@ export default defineConfig({
   outExtensions: () => ({ js: '.mjs' }),
   outputOptions: { banner: '#!/usr/bin/env node' },
   platform: 'node',
-  target: 'node24',
+  target: 'node26',
 });

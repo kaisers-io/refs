@@ -57,8 +57,8 @@ body:
     id: node-version
     attributes:
       label: Node.js version
-      description: "Output of `node --version`. The supported floor is 24.2."
-      placeholder: "v24.12.0"
+      description: "Output of `node --version`. The supported floor is 26."
+      placeholder: "v26.15.1"
     validations:
       required: true
 

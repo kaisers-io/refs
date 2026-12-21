@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **refs now requires Node.js 26 or newer.** Node 26 is the active LTS line; the floor was 24.2.
+  The `refs` executable, `refs doctor`'s `node` check and the published `engines.node` all moved
+  together, and the bundle now targets Node 26. On an older Node, `refs` exits with a message
+  naming the required version instead of running.
+
+- **The bundled `minimatch` moves from 11.0.10 to 11.0.20.** The releases in between fix three
+  security advisories (GHSA-2mvf-44v5-7m6v, GHSA-49wm-jrhm-7jr8, GHSA-x3pc-7mcg-p4r2), bound the
+  work done per match, and speed up partial matching of patterns with several `**`. The other
+  fixes concern bracket, brace, extglob, `dot`, escape and Windows device-path handling, which the
+  workspace patterns refs accepts never reach, so which packages are detected is unchanged.
+
 ## [0.20.0] - 2026-12-06
 
 ### Changed
