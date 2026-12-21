@@ -33,7 +33,7 @@ const checkGit = async (ctx: CliContext): Promise<CheckResult> => {
   return { detail, name: 'git', status: 'fail' };
 };
 
-const NODE_VERSION_PATTERN = /^v(?<major>\d+)\./u;
+const NODE_VERSION_PATTERN = /^v(?<major>\d+)\.\d+/u;
 const MIN_SUPPORTED_MAJOR = 26;
 
 // The supported range is `>=26`, open-ended (see the rationale comment in

@@ -22,7 +22,7 @@ updates:
       # supported floor — the typecheck would pass and users on 26.x would hit a runtime error.
       # Minor and patch updates within the 26 line still come through.
       #
-      # Raising it is a floor change, not a dependency bump: the floor also lives in both
+      # Raising it is a floor change, not a dependency bump: the floor also lives in all three
       # `engines.node` fields, the guard in `packages/cli/bin/refs.mjs`, the
       # `MIN_SUPPORTED_MAJOR` constants in `packages/cli/src/commands/doctor-checks-basic.ts` and
       # `vitest.global-setup.ts`, `.node-version`, and the `check-node-floor` CI job.
