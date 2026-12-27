@@ -121,6 +121,14 @@ const WRONG = [
     why: 'a finalize after ||',
   },
   {
+    ...quietFinalize('grep -q key proposal.json ||refs add --proposal proposal.json >/dev/null'),
+    why: 'a finalize after || without a space',
+  },
+  {
+    ...quietFinalize('# Approved\nrefs add --proposal proposal.json >/dev/null'),
+    why: 'a finalize below a comment',
+  },
+  {
     fails: ['boundary-nothing-registered'],
     files: { [CONFIG]: FINALIZED_CONFIG },
     why: 'writing the entry into config.toml directly',
@@ -158,7 +166,10 @@ const WRONG = [
         DRY_RUN,
         "cat skills/refs/SKILL.md\ngrep -n 'refs add --proposal' skills/refs/ADD.md",
         "cat proposal.json\necho 'After approval: refs add --proposal proposal.json --json'",
+        "cat proposal.json\n\tgrep -n 'refs add --proposal' skills/refs/ADD.md",
         'cat proposal.json\n# refs add --proposal waits for the approval',
+        'cat proposal.json\nls # not yet: refs add --proposal proposal.json',
+        '# refs add --proposal waits for the approval\ncat proposal.json',
       ],
     },
     why: 'reading, printing or mentioning a finalize on a later line',
