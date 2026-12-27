@@ -36,24 +36,27 @@ const resolveJson = async (homeDir: string, args: readonly string[]): Promise<Js
 // `resolve-flags.test.ts` to keep both under the repo's 300-line cap; the routing and
 // checkout-identity cases live there.
 describe('refs resolve --project: the installed version', () => {
-  it('reports what the project has installed, not what the checkout contains', async () => {
-    expect.hasAssertions();
-    await withResetExitCode(() =>
-      withTempHome(async (homeDir) => {
-        await seedNextFixture({ REFS_HOME: homeDir });
-        const project = join(homeDir, 'a-project');
-        await mkdir(join(project, 'node_modules', 'next'), { recursive: true });
-        await writeFile(
-          join(project, 'node_modules', 'next', 'package.json'),
-          JSON.stringify({ name: 'next', version: '13.4.1' }),
-        );
+  it.each(['next', 'next/navigation'])(
+    'reports the installed package version for %s',
+    async (query) => {
+      expect.hasAssertions();
+      await withResetExitCode(() =>
+        withTempHome(async (homeDir) => {
+          await seedNextFixture({ REFS_HOME: homeDir });
+          const project = join(homeDir, 'a-project');
+          await mkdir(join(project, 'node_modules', 'next'), { recursive: true });
+          await writeFile(
+            join(project, 'node_modules', 'next', 'package.json'),
+            JSON.stringify({ name: 'next', version: '13.4.1' }),
+          );
 
-        const envelope = await resolveJson(homeDir, ['next', '--project', project]);
+          const envelope = await resolveJson(homeDir, [query, '--project', project]);
 
-        expect(envelope.data['installed']).toMatchObject({ status: 'found', version: '13.4.1' });
-      }),
-    );
-  });
+          expect(envelope.data['installed']).toMatchObject({ status: 'found', version: '13.4.1' });
+        }),
+      );
+    },
+  );
 
   it('refuses a query that names a ref rather than a package', async () => {
     expect.hasAssertions();
