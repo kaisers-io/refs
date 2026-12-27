@@ -9,6 +9,7 @@ import {
   setupTwoRefs,
 } from '../helpers/sync-support.ts';
 import { describe, expect, it } from 'vitest';
+import { minutesAgoIso, seedConfig, seedState } from '../helpers/ref-fixtures.ts';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { withResetExitCode, withTempHome } from '../helpers/add-support.ts';
 import { SLOW_IO_TIMEOUT_MS } from '../helpers/timeouts.ts';
@@ -73,6 +74,30 @@ describe('refs sync: fresh', () => {
 });
 
 describe('refs sync: --stale-only', () => {
+  it(
+    'fetches a ref past its own TTL even when the global TTL has not elapsed',
+    async () => {
+      expect.hasAssertions();
+      await withResetExitCode(() =>
+        withTempHome(async (homeDir) => {
+          const { added, ctx, home, stdout } = await setupSyncedRef(homeDir);
+          const ageMinutes = 10;
+          await seedConfig(
+            home,
+            { [added.key]: { ...added.entry, sync_ttl: '1m' } },
+            { sync_ttl: '1h' },
+          );
+          await seedState(home, { [added.key]: { last_fetched_at: minutesAgoIso(ageMinutes) } });
+
+          const result = await runSyncJson(ctx, stdout, { refKeys: [added.key], staleOnly: true });
+
+          expect(result.data.results).toMatchObject([{ key: added.key, status: 'fresh' }]);
+        }),
+      );
+    },
+    SLOW_IO_TIMEOUT_MS,
+  );
+
   it(
     '(c) skips a ref that was just fetched (within its sync_ttl), reporting no results',
     async () => {
