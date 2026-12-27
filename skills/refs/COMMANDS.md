@@ -380,7 +380,7 @@ same thing, so anything but `managed`/`missing` yields `package.status: "unverif
 
 `installed.status` is one of `found`, `not_materialized` (nothing installed there),
 `unsupported_layout` (Yarn PnP), `unverifiable` (`manifest_unreadable`, `manifest_has_no_version`,
-`slot_unreadable`, `unsupported_package_name`). None
+`slot_unreadable`, `project_unreadable`, `unsupported_package_name`). None
 of the last three is a reason to read a lockfile instead — say the version is unknown and ask.
 
 Package statuses (`verified`, `relocated`, `unmaterialized`, `unverifiable`, `ambiguous`,

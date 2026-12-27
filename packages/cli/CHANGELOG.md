@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **`refs resolve --project` now resolves a symlinked project directory to its real path before
+  looking up `node_modules`.** Node walks from the module's physical path by default, so walking from
+  the lexical symlink path could report a different installed version than the one Node loads.
+  When the real path cannot be resolved, `installed` is `unverifiable` with the new reason
+  `project_unreadable`.
+
 ## [0.21.0] - 2026-12-21
 
 ### Changed

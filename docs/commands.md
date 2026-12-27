@@ -843,9 +843,10 @@ straight out of `.git/config`; `resolve` spawns no subprocess.
 | `found` | `version` plus the manifest's own `name` and `package_json`. The name differs from the query when the installed slot is itself an alias (`node_modules/x` whose manifest says `y`). An alias declared the other way round — `"my-zod": "npm:zod@3"`, where the slot is `node_modules/my-zod` — is **not** discovered, since nothing reads the project's own manifest; such a query reports `not_materialized`. |
 | `not_materialized` | Nothing installed under that name anywhere up the tree. |
 | `unsupported_layout` | Yarn Plug'n'Play (`reason: "yarn_pnp"`). `.pnp.cjs` is detected, never loaded: reading a version out of it would mean executing project code. |
-| `unverifiable` | An installation slot exists but its manifest is unusable (`manifest_unreadable`, `manifest_has_no_version`), the slot itself could not be inspected (`slot_unreadable`), or the package name cannot safely become a path (`unsupported_package_name`). |
+| `unverifiable` | An installation slot exists but its manifest is unusable (`manifest_unreadable`, `manifest_has_no_version`), the slot itself could not be inspected (`slot_unreadable`), the project directory's real path could not be resolved (`project_unreadable`), or the package name cannot safely become a path (`unsupported_package_name`). |
 
-The walk stops at the first `node_modules/<name>` that **exists**, not the first readable manifest:
+The walk starts at the project directory's real path, as Node's does. It stops at the first
+`node_modules/<name>` that **exists**, not the first readable manifest:
 falling through to an ancestor would report a shadowed installation Node would not have loaded.
 There is deliberately no lockfile fallback — a lockfile says what should be installed,
 `node_modules` says what is, and the second is the question being asked.
