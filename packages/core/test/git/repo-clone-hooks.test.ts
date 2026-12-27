@@ -50,7 +50,7 @@ const upstreamTrackingHook = async (markerPath: string): Promise<string> => {
   await git(dir, ['config', 'user.email', 'fixture@example.com']);
   await git(dir, ['config', 'user.name', 'Fixture']);
   await git(dir, ['add', '-A']);
-  await git(dir, ['commit', '-q', '-m', 'tracks a relative hook']);
+  await git(dir, ['commit', '--no-gpg-sign', '-q', '-m', 'tracks a relative hook']);
   return dir;
 };
 
