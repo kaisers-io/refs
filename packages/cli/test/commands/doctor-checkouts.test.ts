@@ -172,6 +172,27 @@ const homeWithCheckout = async (homeDir: string): Promise<DoctorTestHome> => {
   return setup;
 };
 
+describe('refs doctor: unprintable hook names', () => {
+  it.skipIf(process.platform === 'win32')(
+    'gives manual removal advice for an unprintable path',
+    async () => {
+      expect.hasAssertions();
+      await withResetExitCode(() =>
+        withTempHome(async (homeDir) => {
+          const setup = await homeWithCheckout(homeDir);
+          await writeFile(join(setup.home.hooksDir, 'bad\nname'), '');
+          const envelope = await runDoctorJson(setup.ctx, setup.stdout);
+          expectCheck(envelope, 'hooks-guard', {
+            detailContains: 'remove the unexpected entries manually',
+            status: 'fail',
+          });
+          expect(hooksGuardDetail(envelope)).not.toContain('remove: undefined');
+        }),
+      );
+    },
+  );
+});
+
 describe('refs doctor: a hooks directory holding something refs did not install', () => {
   it('fails, naming the entry and a removal that names its real path', async () => {
     expect.hasAssertions();

@@ -1,7 +1,11 @@
 // Package identity: a configured `path` is only a LOCATOR — the package NAME is the identity.
 // Every question here is asked by name, never by path, which is what makes an upstream move a
 // FACT (the manifest still declares the same name) rather than a guess.
-import { MALFORMED_MANIFEST_REASON, extractPackageName } from './workspaces-parse.ts';
+import {
+  MALFORMED_MANIFEST_REASON,
+  extractPackageName,
+  parseJsonManifest,
+} from './workspaces-parse.ts';
 import { MANIFEST_MAX_BYTES, readRegularFile } from './fs-bounded-read.ts';
 import { isAbsolute, join } from 'node:path';
 import type { ContainmentResult } from './fs-containment.ts';
@@ -111,10 +115,9 @@ const readManifestName = async (
   manifestPath: string,
 ): Promise<{ found: string | undefined } | { reason: string }> => {
   try {
-    const data = JSON.parse(await readRegularFile(manifestPath, MANIFEST_MAX_BYTES)) as Record<
-      string,
-      unknown
-    >;
+    const data = parseJsonManifest(
+      await readRegularFile(manifestPath, MANIFEST_MAX_BYTES),
+    ) as Record<string, unknown>;
     return { found: extractPackageName(data) };
   } catch (error) {
     return { reason: (error as NodeJS.ErrnoException).code ?? MALFORMED_MANIFEST_REASON };
