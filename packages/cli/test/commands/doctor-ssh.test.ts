@@ -22,7 +22,7 @@ import { testContext } from '../helpers/context.ts';
 
 const SSH_KEY = 'github.com/acme/ssh-repo';
 const SSH_HOST = 'github.com';
-const SSH_PROBE_PREFIX = 'ssh -o ConnectTimeout=5 -o BatchMode=yes -T git@github.com';
+const SSH_PROBE_PREFIX = 'ssh -o ConnectTimeout=5 -o BatchMode=yes -T -- git@github.com';
 
 describe('refs doctor: ssh-auth ok', () => {
   it('reports ok when ssh -T succeeds without a "Permission denied" stderr', async () => {
@@ -124,6 +124,12 @@ const CONNECTION_WARN_CASES = [
   { detail: 'ssh: connect to host github.com port 22: Connection refused' },
   { detail: 'Host key verification failed.' },
   { detail: 'ssh: connect to host github.com port 22: Operation timed out' },
+  { detail: 'ssh: connect to host github.com port 22: No route to host' },
+  { detail: 'ssh: connect to host github.com port 22: Network is unreachable' },
+  { detail: 'remote username contains invalid characters' },
+  { detail: 'Connection closed by 192.0.2.1 port 22' },
+  { detail: 'Connection reset by 192.0.2.1 port 22' },
+  { detail: 'kex_exchange_identification: Connection closed by remote host' },
 ] as const;
 
 describe('refs doctor: ssh-auth connection-level failures', () => {
@@ -172,7 +178,7 @@ describe('refs doctor: ssh-auth connection-level failures', () => {
 
 const USER_HOST = 'example.com';
 const USER_KEY = 'example.com/acme/deploy-repo';
-const USER_PROBE_PREFIX = 'ssh -o ConnectTimeout=5 -o BatchMode=yes -T deploy@example.com';
+const USER_PROBE_PREFIX = 'ssh -o ConnectTimeout=5 -o BatchMode=yes -T -- deploy@example.com';
 const USER_REF_ENTRY = {
   default_branch: 'main',
   description: 'Ssh deploy-user lib',
@@ -191,7 +197,7 @@ describe('refs doctor: ssh-auth honors a non-default ssh:// username', () => {
 
     expect(result?.status).toBe('ok');
     const [call] = runner.calls;
-    expect(call?.args).toStrictEqual(expect.arrayContaining(['-T', `deploy@${USER_HOST}`]));
+    expect(call?.args).toStrictEqual(expect.arrayContaining(['-T', '--', `deploy@${USER_HOST}`]));
   });
 });
 
@@ -202,7 +208,7 @@ const SHARED_HOST_DEPLOY_ENTRY = {
   tag_format: 'v{version}',
   url: 'ssh://deploy@github.com/acme/deploy-repo.git',
 };
-const DEPLOY_PROBE_PREFIX = 'ssh -o ConnectTimeout=5 -o BatchMode=yes -T deploy@github.com';
+const DEPLOY_PROBE_PREFIX = 'ssh -o ConnectTimeout=5 -o BatchMode=yes -T -- deploy@github.com';
 const LAST_ARG_OFFSET = -1;
 
 describe('refs doctor: ssh-auth dedupes by full target identity, not host alone', () => {
@@ -230,7 +236,7 @@ describe('refs doctor: ssh-auth dedupes by full target identity, not host alone'
 
 const PORT_HOST = 'example.com';
 const PORT_KEY = 'example.com_2222/acme/port-repo';
-const PORT_PROBE_PREFIX = 'ssh -o ConnectTimeout=5 -o BatchMode=yes -p 2222 -T git@example.com';
+const PORT_PROBE_PREFIX = 'ssh -o ConnectTimeout=5 -o BatchMode=yes -p 2222 -T -- git@example.com';
 const PORT_REF_ENTRY = {
   default_branch: 'main',
   description: 'Ssh custom-port lib',

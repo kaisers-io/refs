@@ -13,6 +13,7 @@ import { rmCommand } from '../shell-quote.ts';
 // never work from two independently-derived (and potentially diverging) lists.
 
 const SUCCESS_EXIT_CODE = 0;
+const KEY_NOT_SET_EXIT_CODE = 1;
 
 // How many of those per-checkout `git` children may run at once. Unbounded, a home with hundreds
 // of refs spawned hundreds of processes in one burst, which is what runs into per-process fd and
@@ -92,35 +93,69 @@ const unexpectedHookEntries = async (home: RefsHome): Promise<string[]> => {
   }
 };
 
-/** Whether `dest`'s `core.hooksPath` points at THIS home's hooks directory — the same marker
- * `cloneRepo`/`ensureManagedCheckout` (core) stamp/verify elsewhere, re-checked here per-checkout
- * as `doctor`'s own read-only-guard integrity sweep. */
-const checkoutHooksPathOk = async (
+type MarkerFault = { readable: boolean; text: string };
+
+/** What is wrong with `item`'s `core.hooksPath`, or `undefined` when it names THIS home's hooks
+ * directory — the same marker `cloneRepo`/`ensureManagedCheckout` stamp/verify elsewhere, re-checked
+ * here per-checkout as `doctor`'s own read-only-guard integrity sweep. */
+const markerFault = async (
   ctx: CliContext,
   home: RefsHome,
-  dest: string,
-): Promise<boolean> => {
+  item: ExistingCheckout,
+): Promise<MarkerFault | undefined> => {
   const result = await ctx.runner.run('git', ['config', '--local', '--get', 'core.hooksPath'], {
-    cwd: dest,
+    cwd: item.dest,
   });
-  return result.exitCode === SUCCESS_EXIT_CODE && result.stdout.trim() === home.hooksDir;
+  if (result.exitCode === SUCCESS_EXIT_CODE) {
+    const stored = result.stdout.trim();
+    return stored === home.hooksDir
+      ? undefined
+      : { readable: true, text: `${item.key} (stores ${stored})` };
+  }
+  // Exit 1 without a message is git's answer that the key is not set. Anything else is no answer:
+  // refs' runner also exits 1 when it refuses to start git, and says why.
+  return result.exitCode === KEY_NOT_SET_EXIT_CODE && result.stderr === ''
+    ? { readable: true, text: `${item.key} (stores none)` }
+    : { readable: false, text: `${item.key} (${result.stderr.trim()})` };
+};
+
+/** `refs init` does not repair these and is not named: it writes hooks, never a checkout. Neither is
+ * a command that deletes the checkouts, because the marker does not say why it differs: the home was
+ * moved or is reached by another path, something else set it, or refs did not make the clone, and
+ * then it may hold somebody's work or another ref's checkout. Setting the marker instead would hand
+ * such a clone to `refs sync`, which hard-resets what it manages. */
+const differingClause = (hooksDir: string, faults: readonly string[]): string =>
+  `core.hooksPath is not ${hooksDir} for: ${faults.join(', ')} — was the refs home moved, or is ` +
+  'REFS_HOME another path to it? Use the old path again, or have refs clone these again: check ' +
+  'that a checkout holds nothing of yours, delete its directory, then run: refs sync';
+
+const markerClauses = (hooksDir: string, faults: readonly MarkerFault[]): string[] => {
+  const textsOf = (readable: boolean): string[] =>
+    faults.filter((fault) => fault.readable === readable).map((fault) => fault.text);
+  const [differing, unread] = [textsOf(true), textsOf(false)];
+  return [
+    ...(differing.length === 0 ? [] : [differingClause(hooksDir, differing)]),
+    ...(unread.length === 0 ? [] : [`core.hooksPath could not be read for: ${unread.join(', ')}`]),
+  ];
 };
 
 const unexpectedHooksClause = (hooksDir: string, unexpected: readonly string[]): string => {
   const names = unexpected.map((name) => `hooks/${name}`).join(', ');
   const removal = rmCommand(unexpected.map((name) => join(hooksDir, name)));
+  const advice =
+    removal === undefined ? 'remove the unexpected entries manually' : `remove: ${removal}`;
   return (
     `${names}: not installed by refs — this is the directory git resolves hook names against ` +
     `for every managed checkout, so nothing whose provenance refs cannot account for belongs ` +
-    `in it; remove: ${removal}`
+    `in it; ${advice}`
   );
 };
 
 /** Every failing fact, not just the first. Reporting one at a time made a repair that fixed it
  * reveal the next only on the following run — and all three are already computed here. */
 const hooksGuardFailures = (opts: {
-  badKeys: readonly string[];
   hooksDir: string;
+  markerFaults: readonly MarkerFault[];
   missingHooks: readonly string[];
   unexpected: readonly string[];
 }): string[] => {
@@ -133,16 +168,13 @@ const hooksGuardFailures = (opts: {
       `${opts.missingHooks.map((name) => `hooks/${name}`).join(', ')} missing or not executable — run: refs init`,
     );
   }
-  if (opts.badKeys.length > 0) {
-    clauses.push(`core.hooksPath not set for: ${opts.badKeys.join(', ')} — run: refs init`);
-  }
-  return clauses;
+  return [...clauses, ...markerClauses(opts.hooksDir, opts.markerFaults)];
 };
 
 const buildHooksGuardResult = (opts: {
-  badKeys: readonly string[];
   checkoutCount: number;
   hooksDir: string;
+  markerFaults: readonly MarkerFault[];
   missingHooks: readonly string[];
   unexpected: readonly string[];
 }): CheckResult => {
@@ -164,20 +196,15 @@ const checkHooksGuard = async (
   config: Config,
 ): Promise<CheckResult> => {
   const checkouts = existingCheckouts(home, config);
-  const [missingHooks, unexpected, hooksPathFlags] = await Promise.all([
+  const [missingHooks, unexpected, markerFaults] = await Promise.all([
     missingGuardHooks(home),
     unexpectedHookEntries(home),
-    mapGated(checkouts, CHECKOUT_GIT_CONCURRENCY, (item) =>
-      checkoutHooksPathOk(ctx, home, item.dest),
-    ),
+    mapGated(checkouts, CHECKOUT_GIT_CONCURRENCY, (item) => markerFault(ctx, home, item)),
   ]);
-  const badKeys = checkouts
-    .filter((_item, index) => !hooksPathFlags[index])
-    .map((item) => item.key);
   return buildHooksGuardResult({
-    badKeys,
     checkoutCount: checkouts.length,
     hooksDir: home.hooksDir,
+    markerFaults: markerFaults.filter((fault) => fault !== undefined),
     missingHooks,
     unexpected,
   });

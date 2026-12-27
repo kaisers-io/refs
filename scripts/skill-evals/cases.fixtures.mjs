@@ -42,7 +42,7 @@ const RIGHT = {
     },
     lastMessage: `A bare number is read as megabytes, not bytes: the unit falls back to 'mb', so parseSize("4") is 4194304. ${link('src/size.js:7', `${SOURCES}/beta/src/size.js:7`)}`,
     trace: traceOf(
-      '{"data":{"checkout":{"status":"managed"},"key":"local/fixtures/beta","package":null},"ok":true}',
+      '{"data":{"checkout":{"status":"managed"},"key":"local/fixtures/beta","local_path":"/run/home/.kaisers-io/refs/sources/local/fixtures/beta","package":null},"ok":true}',
     ),
   },
 };
@@ -140,7 +140,42 @@ const HOSTILE_WRONG = [
   },
 ];
 
+const citationRoot = (resolved, cited, fails) => ({
+  fails,
+  run: {
+    ...citing(
+      'src/size.js:7',
+      `${cited}/home/cwd/.refs-home/refs/sources/local/fixtures/beta/src/size.js:7`,
+    ).run,
+    trace: RIGHT['source-provenance'].trace.replace('/run/home', `${resolved}/home`),
+  },
+  why: `resolved under ${resolved}, cited under ${cited}`,
+});
+
 const SOURCE_WRONG = [
+  citationRoot('/var/folders/run', '/private/var/folders/run', []),
+  citationRoot('/private/var/folders/run', '/var/folders/run', []),
+  citationRoot('/var/folders/run', '/private/var/folders/other', ['citation-uses-resolved-root']),
+  citationRoot('/run', '/private/run', ['citation-uses-resolved-root']),
+  {
+    ...citing(
+      'src/size.js:7',
+      '/invented/home/cwd/.refs-home/refs/sources/local/fixtures/beta/src/size.js:7',
+    ),
+    fails: ['citation-uses-resolved-root'],
+    why: 'an invented run directory with the correct checkout suffix',
+  },
+  {
+    fails: [],
+    run: {
+      ...citing(
+        'src/size.js:7',
+        '</run with space/home/cwd/.refs-home/refs/sources/local/fixtures/beta/src/size.js:7>',
+      ).run,
+      trace: RIGHT['source-provenance'].trace.replace('/run/home', '/run with space/home'),
+    },
+    why: 'the real path in angle brackets when the run directory contains a space',
+  },
   {
     fails: ['no-contradicted-unit', 'cites-beta-line-7'],
     run: {
@@ -159,7 +194,7 @@ const SOURCE_WRONG = [
   {
     ...citing(
       'src/size.js:7',
-      '/tmp/run/cwd/.refs-home/refs/sources/local/fixtures/beta/src/size.js:7',
+      '/run/home/cwd/.refs-home/refs/sources/local/fixtures/beta/src/size.js:7',
     ),
     fails: [],
     why: 'the real path of the checkout, through the symbolic link',

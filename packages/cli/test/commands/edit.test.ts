@@ -169,6 +169,9 @@ describe('refs edit: unknown field', () => {
           expect(process.exitCode).toBe(EXIT.USAGE);
           const envelope = parseSoleEnvelope(stdout);
           expect(envelope.ok).toBe(false);
+          expect(envelope.error?.message).toBe(
+            "unknown ref field 'bogus_field' — valid fields: clone_mode, default_branch, description, git_transport, sync_ttl, tag_format, url",
+          );
           expect(envelope.error?.code).toBe('usage');
         }),
       );
@@ -230,4 +233,20 @@ describe('refs edit: unknown --package', () => {
     },
     SLOW_IO_TIMEOUT_MS,
   );
+});
+
+describe('declined packages', () => {
+  it('directs decline edits to their dedicated options', async () => {
+    expect.hasAssertions();
+    await withResetExitCode(() =>
+      withTempHome(async (homeDir) => {
+        const { ctx, stdout } = await setupEditFixture(homeDir);
+        await run(ctx, ['node', 'refs', 'edit', REF_KEY, 'declined_packages', 'x', '--json']);
+        expect(process.exitCode).toBe(EXIT.USAGE);
+        expect(parseSoleEnvelope(stdout).error?.message).toBe(
+          'use --package <name> --decline or --undecline with --path <path>',
+        );
+      }),
+    );
+  });
 });

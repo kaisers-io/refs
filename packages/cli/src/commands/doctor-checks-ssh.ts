@@ -115,6 +115,13 @@ const CONNECTION_WARN_PATTERNS: readonly RegExp[] = [
   /Connection refused/u,
   /Host key verification failed/u,
   /timed out/u,
+  /No route to host/u,
+  /Network is unreachable/u,
+  // The server, or something in front of it, hung up before ssh could authenticate.
+  /^kex_exchange_identification:/mu,
+  /^Connection (?:closed|reset) by /mu,
+  // ssh refused the user or host name itself and never connected.
+  /name contains invalid characters/u,
 ];
 
 type SshProbeOutcome = 'connection-warn' | 'denied' | 'ok' | 'timeout';
@@ -135,13 +142,15 @@ const destinationFor = (target: SshTarget): string => {
   return `${target.user}@${target.host}`;
 };
 
+// `--` ends the options: a url's user name may begin with `-`, and ssh would read `-V@host` as an
+// option, do something else and exit 0.
 const buildSshArgs = (target: SshTarget): string[] => {
   const base = ['-o', `ConnectTimeout=${SSH_CONNECT_TIMEOUT_SECONDS}`, '-o', 'BatchMode=yes'];
   const destination = destinationFor(target);
   if (target.port === undefined) {
-    return [...base, '-T', destination];
+    return [...base, '-T', '--', destination];
   }
-  return [...base, '-p', target.port, '-T', destination];
+  return [...base, '-p', target.port, '-T', '--', destination];
 };
 
 /** `-o BatchMode=yes` prevents an interactive password/passphrase prompt from ever blocking this
