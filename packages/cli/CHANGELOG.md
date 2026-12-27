@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Leave symlink targets unchanged when `refs init` repairs permissions on `config.toml` and `state.json`.
 - **`refs doctor` prints the command that updates the copy it found.** For an outdated skill in a
   global directory it printed `npx skills add kaisers-io/refs`, which installs a second copy into the
   current project and leaves the global one as it was. The command now ends in `-g` for a global
