@@ -89,7 +89,8 @@ const collectSectionPatterns = (sectionLines: string[], firstLine: number): Decl
 };
 
 // Build list of patterns in packages section
-const collectPnpmPatternEntries = (lines: string[]): DeclaredPattern[] => {
+const collectPnpmPatternEntries = (source: string[]): DeclaredPattern[] => {
+  const lines = source.map((line, index) => (index === 0 ? withoutBom(line) : line));
   // Tested against the untrimmed line so only a column-0 `packages:` key opens the
   // section; an indented `packages:` (e.g. nested under `catalog:`) must not.
   const headerIndex = lines.findIndex((line) => PACKAGES_HEADER_PATTERN.test(line));
@@ -104,6 +105,14 @@ const collectPnpmPatternEntries = (lines: string[]): DeclaredPattern[] => {
 
 const collectPnpmPatterns = (lines: string[]): string[] =>
   collectPnpmPatternEntries(lines).map((entry) => entry.pattern);
+
+const UTF8_BOM = '\uFEFF';
+
+const withoutBom = (text: string): string => (text.startsWith(UTF8_BOM) ? text.slice(1) : text);
+
+/** Parses a JSON manifest, without one leading UTF-8 byte order mark. Node and npm accept one and
+ * reject two, and so does this. */
+const parseJsonManifest = (raw: string): unknown => JSON.parse(withoutBom(raw));
 
 // Extract name field from package data
 const extractPackageName = (data: Record<string, unknown>): string | undefined => {
@@ -150,7 +159,9 @@ export {
   collectPnpmPatterns,
   extractPackageName,
   extractPackageVersion,
+  parseJsonManifest,
   parseNpmWorkspaceEntries,
   parseNpmWorkspaces,
+  withoutBom,
 };
 export type { DeclaredPattern };
