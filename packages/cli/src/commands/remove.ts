@@ -12,12 +12,14 @@ import {
   writeState,
 } from '@kaisers-io/refs-core';
 import { cliOptsOf, emit, warningsFor, wrapAction } from '../output.ts';
+import { keptPathsIn, removeAround } from './remove-around.ts';
 import { lstat, readdir, rm, rmdir } from 'node:fs/promises';
 import type { CliContext } from '../context.ts';
 import type { RefsCommand } from './registry.ts';
 import { dirname } from 'node:path';
 import { matchRefKey } from './list.ts';
 import { refLockName } from './add-source.ts';
+import { refsInside } from './ref-overlap.ts';
 
 // `refs remove <ref>` — the CLI's only destructive command: it always removes BOTH the ref's
 // config/state entry AND its checkout directory (deliberately all-or-nothing — there is no flag
@@ -183,13 +185,19 @@ type CheckoutRemoval = {
  * entry — deliberately: that failure surfaces loudly, `refs list` still shows the ref, and a re-run
  * of `refs remove` is a safe, idempotent way to finish the job (`checkoutExists` sees nothing left
  * to remove and `dropRefEntries` clears the now-stale entry). */
-const removeCheckout = async (home: RefsHome, dest: string): Promise<CheckoutRemoval> => {
+const removeCheckout = async (
+  home: RefsHome,
+  dest: string,
+  innerDests: readonly string[],
+): Promise<CheckoutRemoval> => {
   const present = await checkoutExists(dest);
   if (!present) {
     return { removedCheckout: false, warning: MISSING_CHECKOUT_WARNING };
   }
   assertInsideSources(home, dest);
-  await rm(dest, { force: true, recursive: true });
+  // A symlink at `dest` is removed as itself, whatever lies behind it.
+  const kept = (await isRealDirectory(dest)) === true ? await keptPathsIn(dest, innerDests) : [];
+  await (kept.length > 0 ? removeAround(dest, kept) : rm(dest, { force: true, recursive: true }));
   await pruneEmptyParents(home, dirname(dest));
   return { removedCheckout: true };
 };
@@ -214,6 +222,10 @@ const dropRefEntries = async (home: RefsHome, key: RefKey): Promise<void> => {
   await writeState(home, updatedState);
 };
 
+/** Where the checkouts of other configured refs that lie inside `key`'s belong. */
+const innerCheckouts = (home: RefsHome, config: Config, key: RefKey): string[] =>
+  refsInside(config, key).map((inner) => checkoutPath(home, inner));
+
 // Accepted cross-command race: a `refs sync` that resolved its targets from config BEFORE this
 // removal can acquire the ref lock right after the checkout deletion below, re-clone from its
 // stale context, and write state for a ref no longer in config. Worst case is an orphaned
@@ -227,7 +239,7 @@ const runRemove = async (ctx: CliContext, query: string): Promise<RemoveResult> 
   const dest = checkoutPath(home, key);
 
   const { removedCheckout, warning } = await withLock(home, refLockName(key), () =>
-    removeCheckout(home, dest),
+    removeCheckout(home, dest, innerCheckouts(home, config, key)),
   );
   await withLock(home, 'home', () => dropRefEntries(home, key));
 
