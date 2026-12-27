@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`refs resolve --project` now resolves a symlinked project directory to its real path before
+  looking up `node_modules`.** Node walks from the module's physical path by default, so walking from
+  the lexical symlink path could report a different installed version than the one Node loads.
+  When the real path cannot be resolved, `installed` is `unverifiable` with the new reason
+  `project_unreadable`.
 - **Removing a ref no longer deletes another ref's checkout.** When one repository path is a
   segment prefix of another, such as `platform/build` and `platform/build/soong` on
   android.googlesource.com, the second checkout lies inside the first, and `refs remove` on the
