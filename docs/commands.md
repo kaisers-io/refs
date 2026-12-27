@@ -632,7 +632,7 @@ only thing that compares the two. Six outcomes:
 | No `SKILL.md` in any location it knows about               | `warn` | names the locations searched; install: `npx skills add kaisers-io/refs` |
 | The pinned version equals the running CLI                  | `ok`   | the skill matches this CLI                         |
 | The skill targets a **newer** CLI                          | `warn` | update the CLI: `npm i -g @kaisers-io/refs@latest` |
-| The skill targets an **older** CLI                         | `warn` | update the skill: `npx skills add kaisers-io/refs`, or `codex plugin marketplace upgrade` for the Codex plugin |
+| The skill targets an **older** CLI                         | `warn` | update the skill: `npx skills add kaisers-io/refs` for a project copy, the same with `-g` for a global one (after removing the old copy, if that is in Codex's own directory), or `codex plugin marketplace upgrade` for the Codex plugin |
 | The skill has no `cli_version` (installed before the gate) | `warn` | it predates the version gate — update the skill    |
 | Either version is not a plain `x.y.z` (a prerelease, say)  | `warn` | direction unknown — reinstall both                 |
 

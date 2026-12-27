@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **`refs doctor` prints the command that updates the copy it found.** For an outdated skill in a
+  global directory it printed `npx skills add kaisers-io/refs`, which installs a second copy into the
+  current project and leaves the global one as it was. The command now ends in `-g` for a global
+  copy. For one in `~/.codex/skills`, which the installer never writes to, it also removes the old
+  copy.
+
 ## [0.21.0] - 2026-12-21
 
 ### Changed
