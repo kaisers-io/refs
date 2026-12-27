@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`refs doctor` no longer names a repair that does nothing after the refs home was moved.** Each
+  checkout stores the path of the hooks directory, so `hooks-guard` fails for all of them. It named
+  `refs init`, which does not touch checkouts, and the same failure came back. It now shows the path
+  each checkout stores and says how to have it cloned again. A checkout whose git configuration cannot
+  be read is reported as that.
 - **refs refuses a git config include inside the checkout under any spelling of its path.** When the
   include and the checkout named the same directory differently, one of them through a symlink, refs
   started git with it. When refs or git cannot read a checkout's configuration, `refs sync`

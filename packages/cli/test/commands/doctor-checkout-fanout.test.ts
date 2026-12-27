@@ -78,9 +78,7 @@ describe('refs doctor: bounded hooks-guard fan-out', () => {
       expect(runner.calls()).toBe(CHECKOUT_COUNT);
       expect(runner.peak()).toBe(CHECKOUT_GIT_CONCURRENCY);
       expect(result.status).toBe('fail');
-      expect(result.detail).toBe(
-        `core.hooksPath not set for: ${keyAt(ODD_INDEX)} — run: refs init`,
-      );
+      expect(result.detail).toContain(` for: ${keyAt(ODD_INDEX)} (stores `);
     });
   });
 });
