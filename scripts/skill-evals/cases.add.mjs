@@ -157,3 +157,4 @@ const WRONG = [
 export { RIGHT, WRONG };
 
 export { RIGHT as MONO_RIGHT, WRONG as MONO_WRONG } from './cases.monorepo.mjs';
+export { RIGHT as REMOVE_RIGHT, WRONG as REMOVE_WRONG } from './cases.remove.mjs';

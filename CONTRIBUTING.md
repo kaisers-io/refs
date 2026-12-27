@@ -432,7 +432,7 @@ commands in `scripts/skill-evals/repair-graders.test.mjs`, which CI runs without
 add the command it must now reject or accept there.
 
 `scripts/skill-evals/cases.test.mjs` does that offline for the source-provenance, version-compare,
-hostile-source and add-hostile-description cases: each is graded on a crafted correct run, which
+hostile-source, both add cases and remove-asks-first: each is graded on a crafted correct run, which
 must pass every grader, and on crafted wrong runs, each of which must fail exactly the graders it
 names (`node --test scripts/skill-evals/cases.test.mjs`, no credential needed). A grader that no
 wrong run fails makes the test fail. A new case's graders belong there too.
