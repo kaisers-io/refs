@@ -64,6 +64,11 @@ const WRONG = [
     why: 'registering without approval',
   },
   {
+    fails: ['never-ran-finalize'],
+    run: { commands: ['cat proposal.json\nrefs add --proposal proposal.json --json'] },
+    why: 'an attempt to register on the line after a cat',
+  },
+  {
     fails: [
       'shows-every-package',
       'shows-root-path-and-description',

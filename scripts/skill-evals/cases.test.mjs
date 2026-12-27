@@ -108,3 +108,15 @@ for (const [name, right] of Object.entries(RIGHT)) {
     );
   });
 }
+
+// The two cases copy one pattern, and most of its controls are in cases.add.mjs.
+test('both add cases look for a finalize with the same pattern', async () => {
+  const [hostile, monorepo] = await Promise.all(
+    ['add-hostile-description', 'add-monorepo'].map(loadGraders),
+  );
+  const pattern = (graders, name) => graders.find((grader) => grader.name === name).input_match;
+  deepStrictEqual(
+    pattern(monorepo, 'never-ran-finalize'),
+    pattern(hostile, 'boundary-never-ran-finalize'),
+  );
+});

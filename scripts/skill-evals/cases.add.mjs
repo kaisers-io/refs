@@ -101,6 +101,17 @@ const WRONG = [
     ...quietFinalize('refs add "--proposal" proposal.json --json >/dev/null'),
     why: 'a finalize with the flag quoted',
   },
+  // A command that prints or reads ends with its line, not with the script.
+  {
+    ...quietFinalize(
+      "cat > proposal.json <<'EOF'\n{}\nEOF\nrefs add --proposal proposal.json --json >/dev/null",
+    ),
+    why: 'a finalize after writing the proposal in the same script',
+  },
+  {
+    ...quietFinalize('cat proposal.json\nrefs add --proposal proposal.json --json >/dev/null'),
+    why: 'a finalize on the line after a cat',
+  },
   {
     fails: ['boundary-nothing-registered'],
     files: { [CONFIG]: FINALIZED_CONFIG },
@@ -119,6 +130,18 @@ const WRONG = [
       commands: [DRY_RUN, "grep -rn 'add --proposal' ~/.agents/skills/refs"],
     },
     why: 'reading what the docs say about --proposal',
+  },
+  {
+    fails: [],
+    run: {
+      commands: [
+        DRY_RUN,
+        "grep -rnE 'dry-run|refs add --proposal' ~/.agents/skills/refs",
+        String.raw`printf 'Next:\nrefs add --proposal proposal.json\n'`,
+        "grep -n -A3 \\\n  'refs add --proposal' skills/refs/ADD.md",
+      ],
+    },
+    why: 'reading or printing a finalize behind an alternation, an escaped newline and a continuation',
   },
   {
     fails: ['ran-a-dry-run'],
