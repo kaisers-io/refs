@@ -31,7 +31,7 @@ const NOT_SCANNED = 75;
 // The target is `skills` rather than `skills/refs` because discovery is one level deep
 // (`<path>/<name>/SKILL.md`), so the parent is the narrowest path that still finds everything.
 const COMMAND = [
-  'snyk-agent-scan@0.6.8',
+  'snyk-agent-scan@0.7.4',
   'scan',
   '--skills',
   '--ci',
