@@ -77,6 +77,7 @@ const initFixtureGit = async (dir: string, objectFormat: 'sha256' | undefined): 
   await git(dir, args);
   await git(dir, ['config', 'user.email', 'fixture@example.com']);
   await git(dir, ['config', 'user.name', 'Fixture']);
+  await git(dir, ['config', 'commit.gpgSign', 'false']);
 };
 
 const commitAll = async (dir: string, message: string): Promise<void> => {
@@ -173,7 +174,7 @@ const createFixtureRepo = async (opts?: FixtureOpts): Promise<FixtureRepo> => {
   await writeFile(join(dir, 'README.md'), '# fixture repo\n');
   await seedManifests(dir, opts);
   await commitAll(dir, 'init');
-  await Promise.all((opts?.tags ?? []).map((tag) => git(dir, ['tag', tag])));
+  await Promise.all((opts?.tags ?? []).map((tag) => git(dir, ['tag', '--no-sign', tag])));
   // `pathToFileURL`, not string concatenation: on Windows `dir` contains `\` and a drive letter,
   // which only the URL encoder turns into a valid `file:///C:/...` form.
   return { dir, url: pathToFileURL(dir).href };

@@ -14,7 +14,7 @@ import { testContext } from '../helpers/context.ts';
 
 const SSH_KEY = 'github.com/acme/ssh-repo';
 const SSH_HOST = 'github.com';
-const SSH_PROBE_PREFIX = 'ssh -o ConnectTimeout=5 -o BatchMode=yes -T git@github.com';
+const SSH_PROBE_PREFIX = 'ssh -o ConnectTimeout=5 -o BatchMode=yes -T -- git@github.com';
 
 describe('refs doctor: ssh-auth genuine exit 124 (not a timeout)', () => {
   it('treats a real exit-124 child as any accepted exit code, not as a timeout', async () => {
@@ -32,7 +32,7 @@ describe('refs doctor: ssh-auth genuine exit 124 (not a timeout)', () => {
 
 const BARE_HOST = 'example.com';
 const BARE_KEY = 'example.com/acme/bare-repo';
-const BARE_PROBE_PREFIX = 'ssh -o ConnectTimeout=5 -o BatchMode=yes -T example.com';
+const BARE_PROBE_PREFIX = 'ssh -o ConnectTimeout=5 -o BatchMode=yes -T -- example.com';
 const BARE_REF_ENTRY = {
   default_branch: 'main',
   description: 'Ssh no-user lib',
@@ -51,6 +51,6 @@ describe('refs doctor: ssh-auth honors a userless ssh:// url', () => {
 
     expect(result?.status).toBe('ok');
     const [call] = runner.calls;
-    expect(call?.args).toStrictEqual(expect.arrayContaining(['-T', BARE_HOST]));
+    expect(call?.args).toStrictEqual(expect.arrayContaining(['-T', '--', BARE_HOST]));
   });
 });

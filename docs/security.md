@@ -260,7 +260,9 @@ accurate, and it is the feature rather than a defect. Clearing it would mean eit
 repositories at all, or saying less plainly what refs does with them; the second is worse than the
 finding.
 
-That risk key is what `.github/workflows/skill-audit.yml` waives, and the only one: every other risk
-or scanner failure fails the job. It runs on same-repo pull requests touching the skill and again on
-the push to `main`, since the analysis needs a token and forked pull requests get no secrets. What it
-must never produce is a skill edited into something untrue to clear a finding.
+That risk key is what `scripts/skill-audit.mjs` waives, and the only one: every other risk or scanner
+failure fails the job. The exception is the scanning service's daily limit, which says nothing about
+the skill: the run then carries a warning, and the job that vouches for a scan is skipped. The audit
+runs on same-repo pull requests touching the skill and again on the push to `main`, since the
+analysis needs a token and forked pull requests get no secrets. What it must never produce is a skill
+edited into something untrue to clear a finding.

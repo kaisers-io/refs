@@ -1,4 +1,11 @@
 import {
+  PLUGIN_UPDATE_HINT,
+  SKILL_GLOBAL_HINT,
+  SKILL_INSTALL_HINT,
+  codexHintOf,
+} from './doctor-skill-hints.ts';
+import { agentHomeOf, rootOf } from './doctor-skill-roots.ts';
+import {
   buildSkillVersionCheck,
   readSkillSource,
   skillCliVersionOf,
@@ -7,6 +14,7 @@ import {
 import { readdir, realpath } from 'node:fs/promises';
 import type { CheckResult } from './doctor-types.ts';
 import type { CliContext } from '../context.ts';
+import type { SkillRoot } from './doctor-skill-roots.ts';
 import { activeCodexPluginVersionOf } from './doctor-skill-plugin-version.ts';
 import { join } from 'node:path';
 
@@ -20,8 +28,6 @@ import { join } from 'node:path';
 const AGENTS_SKILL_SEGMENTS = ['.agents', 'skills', 'refs', 'SKILL.md'] as const;
 const AGENT_HOME_SKILL_SEGMENTS = ['skills', 'refs', 'SKILL.md'] as const;
 const PROJECT_CLAUDE_SKILL_SEGMENTS = ['.claude', 'skills', 'refs', 'SKILL.md'] as const;
-const SKILL_INSTALL_HINT = 'npx skills add kaisers-io/refs';
-const PLUGIN_UPDATE_HINT = 'codex plugin marketplace upgrade';
 
 type SkillCandidate = {
   display: string;
@@ -29,40 +35,6 @@ type SkillCandidate = {
   hint: string;
   label: string;
   path: string;
-};
-
-/** A location's base directory paired with the short form the "not found" message names it by. The
- * two always travel together because an env override moves both at once: `$CLAUDE_CONFIG_DIR` does
- * not just change where the check looks, it changes which directory it is honest to name. */
-type SkillRoot = {
-  display: string;
-  path: string;
-};
-
-const rootOf = (path: string | undefined, display: string): SkillRoot | undefined =>
-  path === undefined ? undefined : { display, path };
-
-/** One agent's own configuration directory, honouring the installer's env override
- * (`$CLAUDE_CONFIG_DIR`, `$CODEX_HOME`) exactly as `vercel-labs/skills`' `src/agents.ts` resolves
- * it: a set, non-blank override wins over `<home>/<dirName>` outright — a user who sets either has
- * no `~/.claude`/`~/.codex` at all. Read through `ctx.env`, never `process.env`, like every other
- * environment read in this package — the overrides still come from the environment, only the home
- * directory behind them does not. An absent home with no override yields no candidate rather than
- * a `join()` on `undefined`. */
-type AgentHomeArgs = {
-  dirName: string;
-  env: NodeJS.ProcessEnv;
-  home: string | undefined;
-  overrideName: string;
-};
-
-const agentHomeOf = (args: AgentHomeArgs): SkillRoot | undefined => {
-  const { dirName, env, home, overrideName } = args;
-  const override = env[overrideName]?.trim();
-  if (override !== undefined && override.length > 0) {
-    return { display: override, path: override };
-  }
-  return rootOf(home === undefined ? undefined : join(home, dirName), `~/${dirName}`);
 };
 
 /** The locations an installed skill is looked for — best-effort, and deliberately short.
@@ -112,9 +84,25 @@ const homeOf = (ctx: CliContext): string | undefined =>
 const codexRootOf = (ctx: CliContext): SkillRoot | undefined =>
   agentHomeOf({ dirName: '.codex', env: ctx.env, home: homeOf(ctx), overrideName: 'CODEX_HOME' });
 
+type SkillLocation = {
+  /** Only where the command for the location's scope would not update this copy. */
+  hint?: string;
+  label: string;
+  root: SkillRoot | undefined;
+  segments: readonly string[];
+};
+
+const candidatesFrom = (locations: readonly SkillLocation[], scoped: string): SkillCandidate[] =>
+  locations.flatMap(({ hint = scoped, label, root, segments }) =>
+    root === undefined
+      ? []
+      : [{ display: root.display, hint, label, path: join(root.path, ...segments) }],
+  );
+
 const skillCandidatesOf = (ctx: CliContext): SkillCandidate[] => {
   const home = homeOf(ctx);
-  const locations = [
+  const codexRoot = codexRootOf(ctx);
+  const global = [
     { label: 'shared ~/.agents', root: rootOf(home, '~/.agents'), segments: AGENTS_SKILL_SEGMENTS },
     {
       label: 'Claude Code',
@@ -127,10 +115,13 @@ const skillCandidatesOf = (ctx: CliContext): SkillCandidate[] => {
       segments: AGENT_HOME_SKILL_SEGMENTS,
     },
     {
+      hint: codexHintOf(codexRoot?.path),
       label: 'Codex',
-      root: codexRootOf(ctx),
+      root: codexRoot,
       segments: AGENT_HOME_SKILL_SEGMENTS,
     },
+  ];
+  const project = [
     {
       label: 'project ./.agents',
       root: rootOf(ctx.cwd, './.agents'),
@@ -142,18 +133,10 @@ const skillCandidatesOf = (ctx: CliContext): SkillCandidate[] => {
       segments: PROJECT_CLAUDE_SKILL_SEGMENTS,
     },
   ];
-  return locations.flatMap(({ label, root, segments }) =>
-    root === undefined
-      ? []
-      : [
-          {
-            display: root.display,
-            hint: SKILL_INSTALL_HINT,
-            label,
-            path: join(root.path, ...segments),
-          },
-        ],
-  );
+  return [
+    ...candidatesFrom(global, SKILL_GLOBAL_HINT),
+    ...candidatesFrom(project, SKILL_INSTALL_HINT),
+  ];
 };
 
 // Where `codex plugin add refs@kaisers-io` puts the skill. Codex installs a plugin into
