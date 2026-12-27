@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **An empty `REFS_HOME` is refused instead of turning the current directory into the refs home.**
+  `REFS_HOME="" refs init` created `config.toml`, `hooks/`, `locks/` and `sources/` in the current
+  directory and set its mode to 0700. Every command now fails with a validation error (exit 3).
+
 ## [0.21.0] - 2026-12-21
 
 ### Changed
