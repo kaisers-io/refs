@@ -165,7 +165,7 @@ const recordVariable = (
   }
   const key = qualify(opts.section, assignment.name);
   if (opts.wanted.includes(key)) {
-    found.set(key, [...(found.get(key) ?? []), assignment.value]);
+    found.getOrInsert(key, []).push(assignment.value);
   }
   return 'ok';
 };

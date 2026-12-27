@@ -93,7 +93,7 @@ const gradeToolUsed = (grader, run) => {
 const globToRegExp = (glob) => {
   const source = glob
     .split(/(?<wildcard>\*\*\/|\*\*|\*|\?)/u)
-    .map((part) => GLOB_PARTS.get(part) ?? part.replaceAll(/[.+^${}()|[\]\\]/gu, String.raw`\$&`))
+    .map((part) => GLOB_PARTS.get(part) ?? RegExp.escape(part))
     .join('');
   return new RegExp(`^${source}$`, 'u');
 };
