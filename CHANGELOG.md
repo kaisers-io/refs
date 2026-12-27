@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **refs refuses a git config include inside the checkout under any spelling of its path.** When the
+  include and the checkout named the same directory differently, one of them through a symlink, refs
+  started git with it. When refs or git cannot read a checkout's configuration, `refs sync`
+  says so and no longer advises deleting the checkout as one refs did not make.
 - **`refs add` and `refs sync` work when your git configuration rewrites the url.** With a mirror or
   an ssh rewrite (`url.<base>.insteadOf`), `refs add` cloned and then refused its own checkout with
   `conflict`, because it compared the rewritten url. It now compares the url stored in the checkout.
