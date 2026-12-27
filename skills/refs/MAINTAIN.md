@@ -39,7 +39,7 @@ refs doctor --json
 ```
 
 Runs environment/integrity checks and returns `{checks: [{name, status, detail}]}` with
-`status` one of `ok`, `warn`, `fail`: `git`, `node`, `config`, `hooks-guard`,
+`status` one of `ok`, `warn`, `fail`: `git`, `git-exec-surfaces`, `node`, `config`, `home-modes`, `hooks-guard`,
 `dirty-checkouts`, `config-drift`, `orphans`, `locks`, `skill`, `cli-update`, and (when any ref uses ssh)
 `ssh-auth`. Report
 every non-`ok` check with its `detail` message, and explain what it means in plain terms.
@@ -48,6 +48,14 @@ carries the version and the command to install it, which you print for the user 
 running — or that npm could not be reached, which is not a fault of their setup and needs no
 action. It is `ok` and says so when the check is switched off (`[updates].check = false` or
 `REFS_UPDATE_CHECK=0`).
+
+A `warn` on `git-exec-surfaces` lists commands the user's own git configuration makes git run during
+a refs clone or sync, such as a content filter. It says they are present, not that they are unsafe.
+When its `detail` says the configuration could not be read, nothing is known either way.
+
+A `warn` on `home-modes` means somebody other than the owner has permissions on something refs owns.
+When its `detail` names `refs init`, print that for the user to run; it repairs the modes. Otherwise
+relay what `detail` says about the path.
 
 A `warn` on `skill` means one of three things: the skill wasn't found where the check
 looked, the installed copy predates the version gate, or the CLI version it pins in its

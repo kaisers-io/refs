@@ -1,11 +1,12 @@
 import type { FakeRunner, RefEntry, RefsHome } from '@kaisers-io/refs-core';
 // eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
-import { checkoutPath, readConfig, resolveHome, zRefKey } from '@kaisers-io/refs-core';
+import { checkoutPath, resolveHome, zRefKey } from '@kaisers-io/refs-core';
 import { describe, expect, it } from 'vitest';
 import { initHome, withTempHome } from '../helpers/add-support.ts';
 import type { CliContext } from '../../src/context.ts';
 import type { RefSyncContext } from '../../src/commands/sync-checkout.ts';
 import { mkdir } from 'node:fs/promises';
+import { seedConfig } from '../helpers/ref-fixtures.ts';
 import { syncCheckout } from '../../src/commands/sync-checkout.ts';
 import { testContext } from '../helpers/context.ts';
 
@@ -68,7 +69,7 @@ const setupExistingCheckout = async (homeDir: string): Promise<SyncFixture> => {
   const home: RefsHome = resolveHome(ctx.env);
   const dest = checkoutPath(home, REF_KEY);
   await mkdir(`${dest}/.git`, { recursive: true });
-  const { settings } = await readConfig(home);
+  const { settings } = await seedConfig(home, { [REF_KEY]: REF_ENTRY });
   scriptIdentityGuards(runner, home.hooksDir);
   scriptSyncRefUntilHead(runner, home.hooksDir, SHA256_HEAD);
   return { ctx, rsc: { home, key: REF_KEY, ref: REF_ENTRY, settings } };

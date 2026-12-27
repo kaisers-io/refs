@@ -10,6 +10,8 @@ import {
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { readdir, stat } from 'node:fs/promises';
 import type { Stats } from 'node:fs';
+import { promisify } from 'node:util';
+import { realpath } from 'node:fs';
 
 // Which version of a package a project actually has installed.
 //
@@ -202,6 +204,22 @@ const inspectSlot = async (slot: string): Promise<InstalledInfo | undefined> => 
     : { reason: 'installed_without_manifest', status: 'unverifiable' };
 };
 
+// The `realpath` Node's own module loader uses. The one in `node:fs/promises` is the platform's, which
+// on Windows also resolves substituted and mapped drives, and the walk would leave the drive.
+const realpathAsNode = promisify(realpath);
+
+/** The directory Node starts its lookup from: it resolves a module's real path first, so a project
+ * reached through a symlink sees the `node_modules` around the target, not those around the link.
+ * `undefined` when that cannot be told. Walking from the path as typed instead would report a
+ * version from the wrong tree. */
+const physicalDir = async (project: string): Promise<string | undefined> => {
+  try {
+    return await realpathAsNode(project);
+  } catch {
+    return undefined;
+  }
+};
+
 /** The installed version of `packageName` as seen from `project`.
  *
  * Stops at the first slot Node itself would load from — which is not merely the first that exists.
@@ -216,14 +234,18 @@ const resolveInstalled = async (project: string, packageName: string): Promise<I
   if (!isSafePackageName(packageName)) {
     return { reason: 'unsupported_package_name', status: 'unverifiable' };
   }
-  for (const dir of lookupDirs(project)) {
+  const start = await physicalDir(project);
+  if (start === undefined) {
+    return { reason: 'project_unreadable', status: 'unverifiable' };
+  }
+  for (const dir of lookupDirs(start)) {
     // eslint-disable-next-line no-await-in-loop -- Node's lookup order is sequential by definition
     const candidate = await inspectSlot(join(dir, ...packageName.split('/')));
     if (candidate !== undefined) {
       return candidate;
     }
   }
-  return (await hasPnpManifest(project))
+  return (await hasPnpManifest(start))
     ? { reason: 'yarn_pnp', status: 'unsupported_layout' }
     : { status: 'not_materialized' };
 };

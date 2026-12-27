@@ -78,12 +78,13 @@ pnpm skill:audit           # Snyk Agent Scan against skills/
 ```
 
 It needs [uv](https://docs.astral.sh/uv/getting-started/installation/) and a `SNYK_TOKEN` from a
-free Snyk account, because the analysis runs server-side. `.github/workflows/skill-audit.yml`
-documents every flag it passes and the one risk that is waived.
+free Snyk account, because the analysis runs server-side. `scripts/skill-audit.mjs` documents every
+flag it passes and the one risk that is waived. It exits 75 when the service's daily limit is used
+up: the skill was not scanned, so that is neither a pass nor a finding.
 
 Four tool pins live in `run:` steps or scripts, where Dependabot does not see them, and are bumped
 by hand: zizmor (`ci.yml`), uv and `cisco-ai-skill-scanner` (`skill-audit.yml`), and
-`snyk-agent-scan` (`skill:audit` in `package.json`). Each is an exact version, and a bump picks a
+`snyk-agent-scan` (`scripts/skill-audit.mjs`). Each is an exact version, and a bump picks a
 release at least a week old, the cooldown Dependabot applies to everything else. Check them on each
 release pull request.
 
@@ -107,8 +108,9 @@ that directory it is `node bin/refs.mjs <args>`; from the repository root,
 | `ci` / `smoke` | pull request, push to `main` | packs the CLI, installs the tarball globally on Linux, macOS and Windows (Git Bash), and runs `scripts/smoke-cli.sh`: `add` of a `file://` fixture, `list`, `sync`, `resolve` and `remove`, each outcome checked |
 | `ci` / `smoke-windows` | pull request, push to `main` | the same sequence in PowerShell on Windows, through npm's `.cmd` shim |
 | `audit` / `lockfile` | push to `main`, weekly, manual, and pull requests that change the dependency set or the audit | the [dependency audit](#dependency-audit): its own tests, then `scripts/audit-lockfile.mjs` |
-| `skill-audit` / `static` | pull request or push to `main` touching `skills/**`, the workflow or `package.json` | Cisco skill-scanner over `skills/`, failing on medium severity and above. It needs no credential, so it runs on pull requests from forks too |
-| `skill-audit` / `snyk` | the same paths, on pushes and on pull requests from this repository, not from Dependabot | `pnpm skill:audit` (Snyk Agent Scan) with the one waiver `skill-audit.yml` documents; it needs the `SNYK_TOKEN` secret, which a fork's pull request does not receive |
+| `skill-audit` / `static` | pull request or push to `main` touching `skills/**`, the workflow or `scripts/skill-audit*` | the tests of `scripts/skill-audit.mjs`, then Cisco skill-scanner over `skills/`, failing on medium severity and above. It needs no credential, so it runs on pull requests from forks too |
+| `skill-audit` / `snyk-scan` | the same paths, on pushes and on pull requests from this repository, not from Dependabot | `pnpm skill:audit` (Snyk Agent Scan) with the one waiver `scripts/skill-audit.mjs` documents; it needs the `SNYK_TOKEN` secret, which a fork's pull request does not receive. A used-up daily limit does not fail it, but leaves a warning on the run |
+| `skill-audit` / `snyk` | after `snyk-scan` | passes only when the skill was scanned and nothing was found; skipped when the daily limit was used up |
 | `release` / `verify`, `publish`, `verify-published`, `announce` | push of a `v*` tag | see [Releasing](#releasing) |
 
 Dependabot (`.github/dependabot.yml`) opens npm and GitHub Actions updates weekly, each held back
