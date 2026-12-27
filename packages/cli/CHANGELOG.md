@@ -10,6 +10,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Read simple inline pnpm workspace lists during scans and when comparing Git revisions.
+- **`refs resolve --project` now resolves a symlinked project directory to its real path before
+  looking up `node_modules`.** Node walks from the module's physical path by default, so walking from
+  the lexical symlink path could report a different installed version than the one Node loads.
+  When the real path cannot be resolved, `installed` is `unverifiable` with the new reason
+  `project_unreadable`.
+- **Removing a ref no longer deletes another ref's checkout.** When one repository path is a
+  segment prefix of another, such as `platform/build` and `platform/build/soong` on
+  android.googlesource.com, the second checkout lies inside the first, and `refs remove` on the
+  outer ref deleted both. It now keeps the checkouts of other configured refs. `refs add` refuses
+  to create such a pair, in either order, with a `conflict` naming the ref it overlaps, and
+  `refs doctor` reports a pair an earlier version let in, as well as an orphaned checkout inside
+  another one.
+- **A ref removed while `refs sync` is running stays removed.** Sync could clone it again and write
+  its state entry back, leaving an orphaned checkout after both commands had reported success. Sync
+  now looks the ref up again before it touches the checkout and reports it as `failed`, naming the
+  removal, and `refs remove` keeps the ref locked until its entry is gone, so that a sync cannot
+  start in between.
+- **`refs edit <ref> url` leaves a clone refs did not make alone.** It rewrote the clone's `origin`, where
+  `refs sync` refuses to touch it. It now fails with `conflict` and changes nothing. It also waits for
+  another command that is working on the same ref.
 
 ## [0.21.0] - 2026-12-21
 
