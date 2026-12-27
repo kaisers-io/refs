@@ -54,8 +54,16 @@ const buildKey = (input: BuildKeyInput): RefKey => {
   return parseAsRefKey(`${hostSegmentFor(input)}/${cleanPath}`);
 };
 
+const decodeFilePath = (pathname: string): string => {
+  try {
+    return decodeURIComponent(pathname);
+  } catch {
+    throw validationError('not a supported git url: invalid percent encoding in file url path');
+  }
+};
+
 const buildFileKey = (pathname: string): RefKey => {
-  const segments = decodeURIComponent(pathname)
+  const segments = decodeFilePath(pathname)
     .split('/')
     .filter((segment) => segment !== '');
   if (segments.length < MIN_FILE_SEGMENTS) {

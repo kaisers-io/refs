@@ -39,6 +39,7 @@ type EditRefArgs = {
 };
 
 const PACKAGES_FIELD = 'packages';
+const DECLINED_FIELD = 'declined_packages';
 const URL_FIELD = 'url';
 const BRANCH_FIELD = 'default_branch';
 const SUCCESS_EXIT_CODE = 0;
@@ -48,7 +49,7 @@ const DIFFERENT_KEY_MESSAGE = 'new url derives a different key — remove and re
 
 const refFieldNames = (): string =>
   Object.keys(zRefEntry.shape)
-    .filter((name) => name !== PACKAGES_FIELD)
+    .filter((name) => name !== PACKAGES_FIELD && name !== DECLINED_FIELD)
     .toSorted()
     .join(', ');
 
@@ -160,6 +161,9 @@ const editTopLevelField = async (
   const { field } = args;
   if (field === PACKAGES_FIELD) {
     throw usageError(PACKAGES_USAGE_MESSAGE);
+  }
+  if (field === DECLINED_FIELD) {
+    throw usageError('use --package <name> --decline or --undecline with --path <path>');
   }
   if (!isRefField(field)) {
     throw usageError(unknownFieldMessage(field));
