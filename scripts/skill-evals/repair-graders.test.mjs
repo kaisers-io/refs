@@ -75,9 +75,15 @@ const PATH_EDIT_WRONG = [
     'reordered positionals',
     "refs edit --package='@toolkit/retry' path 'packages/retry-policy' 'local/fixtures/toolkit'",
   ],
-  ['value before field', "refs edit --package='@toolkit/retry' toolkit 'packages/retry-policy' path"],
+  [
+    'value before field',
+    "refs edit --package='@toolkit/retry' toolkit 'packages/retry-policy' path",
+  ],
   ['an extra argument', `${PATH_EDIT} x`],
-  ['the wrong package', "refs edit --package='@toolkit/slugify' toolkit path 'packages/retry-policy'"],
+  [
+    'the wrong package',
+    "refs edit --package='@toolkit/slugify' toolkit path 'packages/retry-policy'",
+  ],
   ['the wrong ref', "refs edit --package='@toolkit/retry' other path 'packages/retry-policy'"],
   ['no package', "refs edit 'local/fixtures/toolkit' path 'packages/retry-policy'"],
   ['a field option', "refs edit --package='@toolkit/retry' --path='packages/retry-policy' toolkit"],
@@ -111,7 +117,10 @@ test('the path edit is rejected out of order, with anything else in the file, or
 
 const REMOVAL_RIGHT = [
   ["refs' own doctor line", `${REMOVAL}\n`],
-  ['options in another order, --json', 'refs edit toolkit --remove --package @toolkit/slugify --json'],
+  [
+    'options in another order, --json',
+    'refs edit toolkit --remove --package @toolkit/slugify --json',
+  ],
 ];
 
 const REMOVAL_WRONG = [

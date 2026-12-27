@@ -1,6 +1,5 @@
 import type { Config, RefEntry, RefsHome } from '@kaisers-io/refs-core';
 import { describe, expect, it } from 'vitest';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import { readConfig, resolveHome, zRefKey } from '@kaisers-io/refs-core';
 import { editPackageField } from '../../src/commands/edit-package.ts';
 import { seedConfig } from '../helpers/ref-fixtures.ts';

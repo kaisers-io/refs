@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { Fetcher } from '../src/npm-resolver.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import { resolveNpmPackage } from '../src/npm-resolver.ts';
 
 const HTTP_STATUS_OK = 200;
@@ -260,7 +259,6 @@ const timingOutFetcher = (at: 'body' | 'request'): Fetcher => {
 describe('the registry request', () => {
   it('carries an abort signal, so a trickling response cannot hang the command', async () => {
     expect.hasAssertions();
-    // eslint-disable-next-line init-declarations -- the point is that the fetcher sets it
     let seen: AbortSignal | undefined;
     const fetcher: Fetcher = (_url, init) => {
       seen = init?.signal;

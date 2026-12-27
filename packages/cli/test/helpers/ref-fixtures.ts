@@ -1,12 +1,5 @@
 import type { Config, RefsHome, State } from '@kaisers-io/refs-core';
-import {
-  SCHEMA_VERSION,
-  writeConfig,
-  writeState,
-  zConfig,
-  zState,
-  // eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
-} from '@kaisers-io/refs-core';
+import { SCHEMA_VERSION, writeConfig, writeState, zConfig, zState } from '@kaisers-io/refs-core';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 

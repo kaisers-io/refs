@@ -1,5 +1,4 @@
 import type { CloneMode, Proposal } from '@kaisers-io/refs-core';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import { EXIT, readConfig, resolveHome, writeConfig } from '@kaisers-io/refs-core';
 import {
   corruptCheckoutHead,

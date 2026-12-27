@@ -1,5 +1,4 @@
 import type { RefEntry, RefsHome } from '@kaisers-io/refs-core';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import { SpawnRunner, readConfig, readState, resolveHome } from '@kaisers-io/refs-core';
 import {
   finalizeViaProposalFile,
@@ -11,7 +10,6 @@ import {
 import type { CliContext } from '../../src/context.ts';
 import type { FixtureRepo } from './fixture-repo.ts';
 import type { StructureReport } from '../../src/commands/drift-report.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import { createFixtureRepo } from './fixture-repo.ts';
 import { expect } from 'vitest';
 import { join } from 'node:path';

@@ -6,7 +6,6 @@ import {
   resolveHome,
   zProposal,
 } from '@kaisers-io/refs-core';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import type { Proposal, RefsHome } from '@kaisers-io/refs-core';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import type { CliContext } from '../../src/context.ts';

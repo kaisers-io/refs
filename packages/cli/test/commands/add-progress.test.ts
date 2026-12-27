@@ -8,7 +8,6 @@ import {
 } from '../helpers/add-support.ts';
 import type { CliContext } from '../../src/context.ts';
 import type { FixtureRepo } from '../helpers/fixture-repo.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import { SLOW_IO_TIMEOUT_MS } from '../helpers/timeouts.ts';
 import { createFixtureRepo } from '../helpers/fixture-repo.ts';
 import { resolveAddSource } from '../../src/commands/add-source.ts';

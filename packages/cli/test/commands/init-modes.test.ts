@@ -36,7 +36,6 @@ const SUCCESS = 0;
 
 const modeOf = async (path: string): Promise<number> => {
   const stats = await stat(path);
-  // eslint-disable-next-line no-bitwise -- the file type bits are not what this asserts on
   return stats.mode & PERMISSION_BITS;
 };
 
@@ -185,7 +184,6 @@ describe.skipIf(process.platform === 'win32')('what refs init leaves executable'
       // pins that the order of those two is still the one that leaves a runnable hook.
       const mode = await modeOf(join(home.hooksDir, 'pre-commit'));
 
-      // eslint-disable-next-line no-bitwise -- the owner-executable bit is exactly the assertion
       expect(mode & OWNER_EXECUTE).toBe(OWNER_EXECUTE);
     });
   });

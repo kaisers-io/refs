@@ -2,7 +2,6 @@ import { Command, CommanderError } from '@commander-js/extra-typings';
 import { EXIT, renderError } from '@kaisers-io/refs-core';
 import type { CliContext } from './context.ts';
 import { emitError } from './output.ts';
-// eslint-disable-next-line import/no-relative-parent-imports -- package.json lives at the package root, one level above src/
 import pkg from '../package.json' with { type: 'json' };
 import { registerCommands } from './commands/registry.ts';
 import { withHooksPin } from './pinned-runner.ts';

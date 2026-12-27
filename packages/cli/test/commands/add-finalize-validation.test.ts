@@ -1,12 +1,10 @@
 import type { FakeRunner, RefsHome } from '@kaisers-io/refs-core';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import { checkoutPath, readConfig, readState, resolveHome, zRefKey } from '@kaisers-io/refs-core';
 import { describe, expect, it } from 'vitest';
 import { seedConfig, seedState } from '../helpers/ref-fixtures.ts';
 import type { CliContext } from '../../src/context.ts';
 import type { FinalizeOpts } from '../../src/commands/add-finalize.ts';
 import type { FinalizedRefInput } from '../../src/commands/add-packages.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import { finalizeRef } from '../../src/commands/add-finalize.ts';
 import { testContext } from '../helpers/context.ts';
 import { withTempHome } from '../helpers/add-support.ts';

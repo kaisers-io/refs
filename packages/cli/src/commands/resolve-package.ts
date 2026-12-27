@@ -1,7 +1,6 @@
 import type { EntryPoints, RefKey, RefsHome, TargetNode } from '@kaisers-io/refs-core';
 import type { PackageStatus } from './resolve-verify.ts';
 import { join } from 'node:path';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import { readEntryPoints } from '@kaisers-io/refs-core';
 import { verifyPackageLocation } from './resolve-verify.ts';
 

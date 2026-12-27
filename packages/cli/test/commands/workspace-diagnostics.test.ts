@@ -1,7 +1,6 @@
 import { addPackage, freshRepo, writeJson } from '../helpers/workspace-fixture.ts';
 import { describe, expect, it } from 'vitest';
 import type { WorkspaceDiagnostic } from '@kaisers-io/refs-core';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import { detectWorkspacePackagesDetailed } from '@kaisers-io/refs-core';
 import { discoveryObstacle } from '../../src/commands/workspace-diagnostics.ts';
 import { join } from 'node:path';

@@ -140,7 +140,6 @@ const probe = async (path: string): Promise<'absent' | 'present' | 'unreadable'>
 const hasPnpManifest = async (from: string): Promise<boolean> => {
   for (const dir of lookupDirs(from)) {
     const project = dirname(dir);
-    // eslint-disable-next-line no-await-in-loop -- the walk is inherently ordered, nearest first
     // `.pnp.cjs` is Yarn 2+; Yarn 1 wrote `.pnp.js`. Both are detected, neither is loaded.
     // eslint-disable-next-line no-await-in-loop -- the walk is ordered, nearest first
     const manifests = await Promise.all(PNP_MANIFESTS.map((name) => probe(join(project, name))));

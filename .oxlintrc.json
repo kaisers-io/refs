@@ -2,7 +2,7 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   // Type-aware rules (oxlint-tsgolint). Set here rather than as a CLI flag, so `pnpm lint`, CI and
   // editor integrations run the same rule set. Root config only.
-  "options": { "typeAware": true },
+  "options": { "typeAware": true, "reportUnusedDisableDirectives": "error" },
   "plugins": ["typescript", "unicorn", "oxc", "import", "node", "promise"],
   "categories": {
     "correctness": "error",

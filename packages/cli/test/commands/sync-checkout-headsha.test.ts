@@ -1,5 +1,4 @@
 import type { FakeRunner, RefEntry, RefsHome } from '@kaisers-io/refs-core';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import { checkoutPath, readConfig, resolveHome, zRefKey } from '@kaisers-io/refs-core';
 import { describe, expect, it } from 'vitest';
 import { initHome, withTempHome } from '../helpers/add-support.ts';
