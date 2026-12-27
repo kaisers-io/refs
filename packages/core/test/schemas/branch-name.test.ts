@@ -112,10 +112,15 @@ const candidates = (): string[] => [
   ]),
 ];
 
-/** git's own answer, from a throwaway repository. */
-const gitAccepts = async (runner: SpawnRunner, cwd: string, name: string): Promise<boolean> => {
+/** A diagnostic only when the predicate disagrees with git. */
+const compareWithGit = async (
+  runner: SpawnRunner,
+  cwd: string,
+  name: string,
+): Promise<string[]> => {
   const result = await runner.run('git', ['check-ref-format', '--branch', name], { cwd });
-  return result.exitCode === SUCCESS;
+  const fromGit = result.exitCode === SUCCESS;
+  return fromGit === isBranchName(name) ? [] : [`${JSON.stringify(name)}: git=${String(fromGit)}`];
 };
 
 /** Every name where this repository's rule and git's disagree. Empty is the assertion. */
@@ -124,15 +129,13 @@ const disagreementsWithGit = async (names: readonly string[]): Promise<string[]>
   const dir = await mkdtemp(join(tmpdir(), 'refs-branch-'));
   await runner.run('git', ['init', '-q', '.'], { cwd: dir });
   const found: string[] = [];
-  for (const name of names) {
-    // Serial on purpose: one `git` per name, and the point is the comparison rather than speed.
+  const batchSize = 4;
+  for (let start = 0; start < names.length; start += batchSize) {
+    const batch = names.slice(start, start + batchSize);
+    // Finish this batch before starting more git processes.
     // eslint-disable-next-line no-await-in-loop -- see above
-    const fromGit = await gitAccepts(runner, dir, name);
-    found.push(
-      ...(fromGit === isBranchName(name)
-        ? []
-        : [`${JSON.stringify(name)}: git=${String(fromGit)}`]),
-    );
+    const results = await Promise.all(batch.map((name) => compareWithGit(runner, dir, name)));
+    found.push(...results.flat());
   }
   return found;
 };
