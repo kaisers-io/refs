@@ -22,11 +22,11 @@
 // reads later. A missing include anywhere else is skipped: nothing the command does creates it.
 
 import type { HookLabelCache, Snapshot } from './git-hook-label-cache.ts';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, resolve, sep } from 'node:path';
 import type { RunResult } from './runner.ts';
+import { canonicalPath } from './canonical-path.ts';
 import { commandOf } from './git-command-of.ts';
 import { isInside } from '../fs-containment.ts';
-import { realpath } from 'node:fs/promises';
 import { snapshotOf } from './git-hook-label-cache.ts';
 
 type ReadGit = (args: readonly string[]) => Promise<RunResult>;
@@ -106,16 +106,8 @@ const addLabel = (inventory: Inventory, key: string): void => {
   inventory.labels.add(label);
 };
 
-const canonical = async (path: string): Promise<string> => {
-  try {
-    return await realpath(path);
-  } catch {
-    return resolve(path);
-  }
-};
-
 const assertOutsideCheckout = async (path: string, roots: readonly string[]): Promise<void> => {
-  const real = await canonical(path);
+  const real = await canonicalPath(path);
   if (roots.some((root) => isInside(root, path) || isInside(root, real))) {
     refuse(`the include ${path} lies inside the checkout this command writes`);
   }
@@ -136,7 +128,8 @@ const exists = async (inventory: Inventory, path: string): Promise<boolean> => {
   return snapshot !== undefined;
 };
 
-/** The include paths one file names, as git expands them (`~/`, `%(prefix)/`), made absolute. */
+/** The include paths one file names, as git expands them (`~/`, `%(prefix)/`), made absolute as git
+ * does it, by putting the directory in front: `join` would resolve a `..` git leaves in the path. */
 const includesOf = async (read: ReadGit, file: string): Promise<string[]> => {
   const out = await readOrRefuse(read, [
     'config',
@@ -150,7 +143,7 @@ const includesOf = async (read: ReadGit, file: string): Promise<string[]> => {
   ]);
   return records(out)
     .map((record) => keyAndValue(record).value)
-    .map((path) => (isAbsolute(path) ? path : join(dirname(file), path)));
+    .map((path) => (isAbsolute(path) ? path : `${dirname(file)}${sep}${path}`));
 };
 
 /** Keeps an include for the cache's own checkout test, and refuses one inside this checkout. */
@@ -169,7 +162,7 @@ const admit = async (inventory: Inventory, at: Visit): Promise<boolean> => {
   }
   await noteInclude(inventory, at);
   const present = await exists(inventory, at.file);
-  const real = await canonical(at.file);
+  const real = await canonicalPath(at.file);
   if (inventory.files.has(real) || !present) {
     return false;
   }
@@ -216,14 +209,17 @@ const nonFileIncludes = (entries: readonly Origin[]): string[] =>
     );
 
 // The working directory counts only when the caller set one — refs does, for every command on a
-// checkout. The process's own directory may be the user's home, where their includes live.
-const checkoutRoots = (ctx: LabelContext): string[] => {
+// checkout. The process's own directory may be the user's home, where their includes live. Each root
+// is also resolved, because the include may name the checkout by another path than refs does: refs
+// home behind a symlink, or `/tmp` on macOS.
+const checkoutRoots = async (ctx: LabelContext): Promise<string[]> => {
   const { dir, rest } = commandOf(ctx.args, ctx.cwd);
   const dest = rest[0] === 'clone' ? rest.at(LAST) : undefined;
-  return [
+  const roots = [
     ...(dir === undefined ? [] : [dir]),
     ...(dest === undefined ? [] : [resolve(dir ?? '.', dest)]),
   ];
+  return [...roots, ...(await Promise.all(roots.map((root) => canonicalPath(root))))];
 };
 
 const inventoryLabels = async (
@@ -260,7 +256,7 @@ const inventoryLabels = async (
 /** The labels, from the cache when nothing the inventory read has changed. A cached inventory's
  * includes are checked against THIS command's checkout, which no cache entry can answer for. */
 const labelsFor = async (read: ReadGit, ctx: LabelContext): Promise<ReadonlySet<string>> => {
-  const roots = checkoutRoots(ctx);
+  const roots = await checkoutRoots(ctx);
   const cached = await ctx.cache?.store.lookup(ctx.cache.key);
   if (cached !== undefined) {
     for (const include of cached.includes) {

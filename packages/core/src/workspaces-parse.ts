@@ -88,13 +88,47 @@ const collectSectionPatterns = (sectionLines: string[], firstLine: number): Decl
   return patterns;
 };
 
+// Consume a scalar and its delimiter together. Never return a prefix of an unsupported list.
+const inlineItem = (line: string, start: number) => {
+  const item =
+    /\s*(?:"(?<double>[^"\\]+)"|'(?<single>[^']+)'|(?<plain>[a-zA-Z_./][\w./*?-]*))\s*(?:(?<end>(?:,\s*)?\]\s*(?:#.*)?$)|,)/uy;
+  item.lastIndex = start;
+  const groups = item.exec(line)?.groups;
+  const pattern = groups?.['double'] ?? groups?.['single'] ?? groups?.['plain'];
+  if (!pattern || (groups?.['plain'] && /^(?:true|false|null)$/iu.test(pattern))) {
+    return;
+  }
+  return { done: Boolean(groups?.['end']), next: item.lastIndex, pattern };
+};
+
+const inlinePatterns = (line: string, index: number): DeclaredPattern[] => {
+  const patterns: DeclaredPattern[] = [];
+  let start = line.indexOf('[') + 1;
+  for (;;) {
+    const item = inlineItem(line, start);
+    if (!item) {
+      return [];
+    }
+    patterns.push({ locator: `pnpm-workspace.yaml:${index + 1}`, pattern: item.pattern });
+    if (item.done) {
+      return patterns;
+    }
+    start = item.next;
+  }
+};
+
 // Build list of patterns in packages section
-const collectPnpmPatternEntries = (lines: string[]): DeclaredPattern[] => {
+const collectPnpmPatternEntries = (source: string[]): DeclaredPattern[] => {
+  const lines = source.map((line, index) => (index === 0 ? withoutBom(line) : line));
   // Tested against the untrimmed line so only a column-0 `packages:` key opens the
   // section; an indented `packages:` (e.g. nested under `catalog:`) must not.
-  const headerIndex = lines.findIndex((line) => PACKAGES_HEADER_PATTERN.test(line));
+  const headerIndex = lines.findIndex((line) => line.startsWith('packages:'));
   if (headerIndex === NO_HEADER_FOUND) {
     return [];
+  }
+  const header = lines[headerIndex] ?? '';
+  if (!PACKAGES_HEADER_PATTERN.test(header)) {
+    return /^packages:\s+\[/u.test(header) ? inlinePatterns(header, headerIndex) : [];
   }
   return collectSectionPatterns(
     lines.slice(headerIndex + 1),
@@ -104,6 +138,14 @@ const collectPnpmPatternEntries = (lines: string[]): DeclaredPattern[] => {
 
 const collectPnpmPatterns = (lines: string[]): string[] =>
   collectPnpmPatternEntries(lines).map((entry) => entry.pattern);
+
+const UTF8_BOM = '\uFEFF';
+
+const withoutBom = (text: string): string => (text.startsWith(UTF8_BOM) ? text.slice(1) : text);
+
+/** Parses a JSON manifest, without one leading UTF-8 byte order mark. Node and npm accept one and
+ * reject two, and so does this. */
+const parseJsonManifest = (raw: string): unknown => JSON.parse(withoutBom(raw));
 
 // Extract name field from package data
 const extractPackageName = (data: Record<string, unknown>): string | undefined => {
@@ -150,7 +192,9 @@ export {
   collectPnpmPatterns,
   extractPackageName,
   extractPackageVersion,
+  parseJsonManifest,
   parseNpmWorkspaceEntries,
   parseNpmWorkspaces,
+  withoutBom,
 };
 export type { DeclaredPattern };

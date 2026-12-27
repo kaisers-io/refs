@@ -25,9 +25,8 @@ import { checkLocks } from './doctor-checks-locks.ts';
 import { checkSkill } from './doctor-checks-skill.ts';
 import { checkSshAuth } from './doctor-checks-ssh.ts';
 
-// `refs doctor [--json]` — the 11 environment/integrity checks: `git`, `node`,
-// `config`, `hooks-guard`, `dirty-checkouts`, `config-drift`, `orphans`, `locks`, `skill`, `cli-update`,
-// `ssh-auth` (the last one only ever appears when a configured ref uses an ssh transport url). Every check runs to completion
+// `refs doctor [--json]` runs the checks listed in buildCheckSteps.
+// Only refs with SSH transport need the ssh-auth check. Every check runs to completion
 // before anything is reported — a failing `config` check must never prevent `orphans`/
 // `dirty-checkouts`/etc. from still running against whatever they can determine — so the actual
 // check implementations live in sibling doctor-checks-*.ts modules, grouped by
@@ -62,6 +61,7 @@ const STEP_LABELS: Readonly<Record<string, string>> = {
   'dirty-checkouts': 'Looking for local changes in checkouts',
   git: 'Checking Git',
   'git-exec-surfaces': 'Checking what Git is configured to run',
+  'home-modes': 'Checking refs home permissions',
   'hooks-guard': 'Checking the checkout protection hooks',
   locks: 'Checking locks',
   node: 'Checking Node.js',
