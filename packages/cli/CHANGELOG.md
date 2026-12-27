@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`refs add` and `refs sync` work when your git configuration rewrites the url.** With a mirror or
+  an ssh rewrite (`url.<base>.insteadOf`), `refs add` cloned and then refused its own checkout with
+  `conflict`, because it compared the rewritten url. It now compares the url stored in the checkout.
+  A checkout that rewrites urls in its own configuration, or that ends up with several origin urls,
+  is refused.
 - **An empty `REFS_HOME` is refused instead of turning the current directory into the refs home.**
   `REFS_HOME="" refs init` created `config.toml`, `hooks/`, `locks/` and `sources/` in the current
   directory and set its mode to 0700. Every command now fails with a validation error (exit 3).

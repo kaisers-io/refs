@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { initHome, withTempHome } from '../helpers/add-support.ts';
 import type { CliContext } from '../../src/context.ts';
 import type { RefSyncContext } from '../../src/commands/sync-checkout.ts';
+import { expectStoredOrigin } from '../helpers/stored-origin.ts';
 import { mkdir } from 'node:fs/promises';
 import { seedConfig } from '../helpers/ref-fixtures.ts';
 import { syncCheckout } from '../../src/commands/sync-checkout.ts';
@@ -35,7 +36,7 @@ const REF_ENTRY: RefEntry = {
 // `ensureManagedCheckout`, then `ensureCheckoutOrigin`).
 const scriptIdentityGuards = (runner: FakeRunner, hooksDir: string): void => {
   runner.expect('git config --local core.hooksPath', { stdout: `${hooksDir}\n` });
-  runner.expect('git remote get-url origin', { stdout: `${REF_URL}\n` });
+  expectStoredOrigin(runner, REF_URL);
 };
 
 // `syncRef`'s full command sequence for a clean, rename-free sync whose final

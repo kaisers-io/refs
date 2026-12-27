@@ -10,8 +10,8 @@ import {
   validationError,
   zRefState,
 } from '@kaisers-io/refs-core';
+import { dirname, join } from 'node:path';
 import type { CliContext } from '../context.ts';
-import { dirname } from 'node:path';
 import { mkdir } from 'node:fs/promises';
 import { progress } from '../output.ts';
 
@@ -24,23 +24,66 @@ import { progress } from '../output.ts';
 
 const SUCCESS_EXIT_CODE = 0;
 
-// BOTH url slots are redacted: `actual` comes straight from `git remote get-url origin` — a real
-// checkout's origin may itself carry embedded credentials (`https://token@host/...`) — and
-// `expectedUrl` can carry them too: a `refs add --proposal` payload's `url` is only checked to be
-// a non-empty string by `zFinalProposal`, so a credentialed url reaches this message verbatim;
-// this error also lands in logs, not just the invoking terminal.
+// BOTH url slots are redacted: `actual` is the url stored in a real checkout, which may itself carry
+// embedded credentials (`https://token@host/...`) — and `expectedUrl` can carry them too: a `refs
+// add --proposal` payload's `url` is only checked to be a non-empty string by `zFinalProposal`, so a
+// credentialed url reaches this message verbatim; this error also lands in logs, not just the
+// invoking terminal.
 const originMismatchMessage = (dest: string, actual: string, expectedUrl: string): string =>
   `checkout at ${dest} points at '${redactUrl(actual)}' — expected '${redactUrl(expectedUrl)}'; ` +
   'remove the checkout directory or run refs remove before retrying';
 
 const NO_ORIGIN_MARKER = '(no origin remote)';
+const SEVERAL_ORIGINS_MARKER = '(several origin urls)';
+const REWRITTEN_ORIGIN_MARKER = '(origin rewritten by the checkout itself)';
 
-/** The trimmed origin url on success, or the `(no origin remote)` marker when the lookup failed. */
-const originOrMarker = (result: { exitCode: number; stdout: string }): string => {
-  if (result.exitCode === SUCCESS_EXIT_CODE) {
-    return result.stdout.trim();
+const NO_MATCH_EXIT_CODE = 1;
+
+// git compares the section and the variable name without case and prints them in lower case.
+const REWRITE_ARGS = ['--includes', '-z', '--get-regexp', String.raw`^url\..*\.insteadof$`];
+/** What git is asked about a checkout's origin.
+ *
+ * `git remote get-url origin` is not asked: it applies the user's `url.<base>.insteadOf` rules, so
+ * behind a mirror it answers with a url that was never configured. Such a rule in the user's config
+ * says where to fetch from and is theirs to set. In the checkout's own config it is not something
+ * refs or `git clone` writes, and it would send the next fetch to another repository.
+ *
+ * The urls are read from every scope, because git fetches from the first one, wherever it is set. The
+ * rules are read from the two files a checkout has: `--local` leaves out `config.worktree`, which git
+ * reads as well once `extensions.worktreeConfig` is set. (`--show-scope` would tell them apart in one
+ * call, but only from git 2.26.) */
+const ORIGIN_QUERIES = {
+  localRewrites: ['config', '--local', ...REWRITE_ARGS],
+  urls: ['config', '--includes', '-z', '--get-all', 'remote.origin.url'],
+  worktreeRewrites: ['config', '--file', join('.git', 'config.worktree'), ...REWRITE_ARGS],
+} as const;
+
+/** The origin url stored in the checkout, or a marker that never canonicalizes when there is not
+ * exactly one, or when the checkout's own config rewrites urls. Throws when git cannot read it. */
+const storedOrigin = async (runner: Runner, dest: string): Promise<string> => {
+  const [urls, ...rewrites] = await Promise.all(
+    [ORIGIN_QUERIES.urls, ORIGIN_QUERIES.localRewrites, ORIGIN_QUERIES.worktreeRewrites].map(
+      (args) => runner.run('git', args, { cwd: dest }),
+    ),
+  );
+  if (rewrites.some((result) => result.exitCode === SUCCESS_EXIT_CODE)) {
+    return REWRITTEN_ORIGIN_MARKER;
   }
-  return NO_ORIGIN_MARKER;
+  // stderr too: refs' runner also exits 1 when it refuses to start git, and says why there.
+  // It is no mismatch either, whose message advises removing the checkout.
+  const unread = rewrites.find(
+    (result) => result.exitCode !== NO_MATCH_EXIT_CODE || result.stderr !== '',
+  );
+  if (unread !== undefined) {
+    throw conflictError(
+      `cannot read the git config of the checkout at ${dest}: ${unread.stderr.trim()}`,
+    );
+  }
+  const [only, ...others] = (urls?.stdout ?? '').split('\0').filter((url) => url !== '');
+  if (only === undefined) {
+    return NO_ORIGIN_MARKER;
+  }
+  return others.length === 0 ? only : SEVERAL_ORIGINS_MARKER;
 };
 
 /** Canonicalizes `url` into its identity `key`, or `undefined` when it doesn't even parse as a
@@ -58,18 +101,17 @@ const originIdentityKey = (url: string, allowFileUrls: boolean): RefKey | undefi
  * — compared via `canonicalizeGitUrl`'s canonical `key`, not byte-exact url equality. This
  * deliberately tolerates cosmetic variance (a trailing `.git`, host casing) and even transport
  * differences (`ssh://` vs `https://` of the same repo), treating them as the same identity. A
- * failed `git remote get-url origin` (not a repo, no such remote) — or EITHER side (actual origin
- * or `opts.expectedUrl` itself) failing to canonicalize (some exotic/unsupported remote form) — is
+ * checkout without exactly one usable origin (`storedOrigin`) — or EITHER side (actual origin or
+ * `opts.expectedUrl` itself) failing to canonicalize (some exotic/unsupported remote form) — is
  * treated as a mismatch too (fail closed, via `originIdentityKey`'s shared `undefined`-on-failure
- * handling for both sides), rendered as `(no origin remote)` in the error rather than surfacing raw
- * git stderr, or letting an uncomparable `opts.expectedUrl` slip through as a generic parse error
+ * handling for both sides), rendered as a marker in the error rather than surfacing raw git stderr,
+ * or letting an uncomparable `opts.expectedUrl` slip through as a generic parse error
  * instead of this guard's actionable conflict message. */
 const ensureCheckoutOrigin = async (
   runner: Runner,
   opts: { allowFileUrls: boolean; dest: string; expectedUrl: string },
 ): Promise<void> => {
-  const result = await runner.run('git', ['remote', 'get-url', 'origin'], { cwd: opts.dest });
-  const actual = originOrMarker(result);
+  const actual = await storedOrigin(runner, opts.dest);
   const expectedKey = originIdentityKey(opts.expectedUrl, opts.allowFileUrls);
   const actualKey = originIdentityKey(actual, opts.allowFileUrls);
   if (expectedKey !== undefined && actualKey === expectedKey) {
