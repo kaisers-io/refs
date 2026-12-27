@@ -19,6 +19,7 @@ import { zConfig } from '../../src/schemas/config.ts';
 // option-shaped name is a fair comparison rather than an argument-parsing accident.
 
 const SUCCESS = 0;
+const INVALID_BRANCH = 128;
 /** Enough combinations that a broken generator cannot pass by producing none. */
 const CANDIDATE_FLOOR = 900;
 /** The ranges where the rule turns, rather than every codepoint: one git invocation per name, and
@@ -119,6 +120,9 @@ const compareWithGit = async (
   name: string,
 ): Promise<string[]> => {
   const result = await runner.run('git', ['check-ref-format', '--branch', name], { cwd });
+  if (result.exitCode !== SUCCESS && result.exitCode !== INVALID_BRANCH) {
+    throw new Error(`git check-ref-format exited ${result.exitCode}: ${result.stderr}`);
+  }
   const fromGit = result.exitCode === SUCCESS;
   return fromGit === isBranchName(name) ? [] : [`${JSON.stringify(name)}: git=${String(fromGit)}`];
 };
@@ -140,11 +144,16 @@ const disagreementsWithGit = async (names: readonly string[]): Promise<string[]>
   return found;
 };
 
-// POSIX only, for cost rather than for correctness: the rule is git's and does not vary by
-// platform, and one `git` process per name is an order of magnitude slower on Windows — the same
-// corpus that takes ~28s on macOS ran past a 60s timeout there. It is compared against real git on
-// Linux and macOS, which is what the claim needs.
+// POSIX only for cost. With serial comparisons the corpus took about 28s on macOS and
+// exceeded the 60s timeout on Windows. The batched comparison runs on Linux and macOS.
 describe.skipIf(sep === '\\')('the branch-name rule, against git itself', () => {
+  it('distinguishes an unavailable git from a rejected candidate', async () => {
+    expect.hasAssertions();
+    const dir = await mkdtemp(join(tmpdir(), 'refs-no-git-'));
+    const runner = new SpawnRunner({ env: { PATH: dir } });
+    await expect(compareWithGit(runner, dir, 'a..b')).rejects.toThrow('git check-ref-format');
+  });
+
   it(
     'gives the same answer as git check-ref-format --branch, for every candidate',
     async () => {
