@@ -30,7 +30,7 @@ concurrency:
 # every uvx call below, including the one scripts/skill-audit.mjs makes. It also refuses a scanner pin
 # younger than a week rather than letting it through.
 env:
-  UV_VERSION: 0.13.6
+  UV_VERSION: 0.14.0
   UV_EXCLUDE_NEWER: 7 days
 # Checkouts set `persist-credentials: false` (nothing here talks to the remote afterwards), and
 # each job's `timeout-minutes` is several times its observed duration — see ci.yml for both.
@@ -55,7 +55,7 @@ jobs:
       # `scan-all skills`, not `scan skills/refs`: scan-all enumerates the children of the path, and
       # given a single skill's own directory it reports "No skills found to scan" and exits 0.
       - run: >
-          uvx --from cisco-ai-skill-scanner==2.3.2 skill-scanner scan-all skills
+          uvx --from cisco-ai-skill-scanner==2.3.3 skill-scanner scan-all skills
           --policy balanced --recursive --fail-on-severity medium --format summary
   # The engine behind the Snyk verdict skills.sh publishes. Analysis is server-side and needs
   # SNYK_TOKEN, which rules out two kinds of run: pull requests from forks get no secrets, and
