@@ -73,14 +73,10 @@ const parseNpmDeclaration = (content: string): CheckedPatterns => {
 // `ok: false` here means the file could not be READ, never "the YAML is invalid" — plenty of
 // malformed YAML parses as empty or partial with nothing to report. Diagnosing that would mean
 // adding a real YAML parser.
-// A `packages` key at column 0, whatever follows it. `collectPnpmPatterns` only recognises the
-// block form (`packages:` alone on its line, then `- item` lines), so this is how we notice that
-// a file DOES declare workspaces in a form we cannot read — most commonly YAML flow style,
-// `packages: ["a/*"]`, which is perfectly valid.
 const PNPM_PACKAGES_KEY = /^packages:/mu;
 
 /** A `packages:` key that yielded no patterns — the file says something this parser cannot read.
- * Flow style (`packages: [a, b]`) is the ordinary case. Distinct from a file that genuinely
+ * A multiline inline list is one example. Distinct from a file that genuinely
  * declares nothing, which the scanner reports as `workspace_declaration_unparsed` rather than as
  * an empty declaration; `declarations.ts` needs the same distinction when reading history, where
  * treating it as empty hides a narrowing. */

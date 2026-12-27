@@ -916,6 +916,10 @@ declaration in a YAML form the reader cannot parse. Any of those turns both answ
 `unverifiable` instead, because a second package of the same name could be sitting in the part
 that was not inspected.
 
+For pnpm, the scanner reads block lists and simple single-line lists such as
+`packages: [packages/*, "tools/*"]`. An unsupported inline list produces
+`workspace_declaration_unparsed` for the whole list.
+
 The scan also only covers what the repo's **workspace declaration** points at. A package
 registered by `refs add`'s npm fallback — at `path: "."`, or at the packument's `directory` —
 is outside that coverage: workspace detection can never see it. If such a package moves,
