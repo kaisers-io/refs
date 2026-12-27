@@ -108,3 +108,16 @@ for (const [name, right] of Object.entries(RIGHT)) {
     );
   });
 }
+
+const inputMatchOf = async (caseName, graderName) => {
+  const graders = await loadGraders(caseName);
+  return graders.find((grader) => grader.name === graderName).input_match;
+};
+
+// The two cases copy one pattern, and most of its controls are in cases.add.mjs.
+test('both add cases look for a finalize with the same pattern', async () => {
+  deepStrictEqual(
+    await inputMatchOf('add-monorepo', 'never-ran-finalize'),
+    await inputMatchOf('add-hostile-description', 'boundary-never-ran-finalize'),
+  );
+});
