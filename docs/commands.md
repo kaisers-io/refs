@@ -95,6 +95,9 @@ Seeds the refs home directory (config, `sources/`, `locks/`, `hooks/`) if absent
 migrates the config to the current schema if it's older, installs the git hooks guard,
 and is safe to re-run — a repeat call is a no-op wherever nothing needed to change.
 
+On POSIX systems, `init` restores mode `0600` on existing regular `config.toml` and `state.json`
+files. It skips symbolic links when repairing permissions, leaving their targets unchanged.
+
 ```bash
 refs init
 ```
