@@ -99,6 +99,14 @@ const ensureManagedCheckout = async (
   const result = await runner.run('git', ['config', '--local', 'core.hooksPath'], {
     cwd: opts.dest,
   });
+  // An unset marker is answered without a message. With one, git did not read the config, or refs'
+  // runner refused to start git: that says nothing about whose checkout it is, so it must not end in
+  // advice to delete it.
+  if (result.exitCode !== SUCCESS_EXIT_CODE && result.stderr !== '') {
+    throw conflictError(
+      `cannot tell whether the checkout at ${opts.dest} is refs-managed: ${result.stderr.trim()}`,
+    );
+  }
   if (result.exitCode !== SUCCESS_EXIT_CODE || result.stdout.trim() !== opts.hooksDir) {
     throw conflictError(unmanagedCheckoutMessage(opts.dest));
   }

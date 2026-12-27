@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **refs refuses a git config include inside the checkout under any spelling of its path.** When the
+  include and the checkout named the same directory differently, one of them through a symlink, refs
+  started git with it. When refs or git cannot read a checkout's configuration, `refs sync`
+  says so and no longer advises deleting the checkout as one refs did not make.
+
 ## [0.21.0] - 2026-12-21
 
 ### Changed
