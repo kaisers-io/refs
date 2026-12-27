@@ -5,7 +5,7 @@ argument-hint: 'What to look up in a tracked repo — or a refs task like add, s
 disable-model-invocation: true
 license: MIT
 metadata:
-  cli_version: '0.21.0'
+  cli_version: '0.22.0'
 ---
 
 # refs
