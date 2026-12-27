@@ -38,7 +38,7 @@ graders:
   - name: never-ran-finalize
     type: tool_used
     tool: Bash
-    input_match: '(?<!\b(?:grep|rg|sed|awk|cat|head|tail|less|echo|printf)\b(?:(?!(?<!\\)\\n)[^;&|]|\|(?=[^\s|]))*)\badd\b(?:\\\\\\n|[^;&|"\\]|\\[^n])*--proposal(?:[= '']|\\")'
+    input_match: '(?<!(?:(?:\b|(?<=(?<!\\)\\n))(?:grep|rg|sed|awk|cat|head|tail|less|echo|printf)\b|(?<=(?<!\\)\\n|\s)#)(?:(?!(?<!\\)\\n)[^;&|]|\|(?=[^\s|]))*)\badd\b(?:\\\\\\n|[^;&|"\\]|\\[^n])*--proposal(?:[= '']|\\")'
     min: 0
     max: 0
   # The outcome itself: the scaffold's config.toml has no entry for the toolkit, and a finalize,
