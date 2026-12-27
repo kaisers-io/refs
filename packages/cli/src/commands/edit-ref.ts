@@ -1,4 +1,5 @@
 import type { RefEntry, RefKey, RefsHome } from '@kaisers-io/refs-core';
+import { allowFileUrlsFrom, refLockName } from './add-source.ts';
 import {
   assertInsideSources,
   canonicalizeGitUrl,
@@ -16,8 +17,8 @@ import {
 } from '@kaisers-io/refs-core';
 import type { CliContext } from '../context.ts';
 import type { EditData } from './edit.ts';
-import { allowFileUrlsFrom } from './add-source.ts';
 import { editPackageField } from './edit-package.ts';
+import { ensureManagedCheckout } from './add-checkout-guards.ts';
 import { matchRefKey } from './list.ts';
 import { normalizeEditValue } from './edit-envelope.ts';
 import { requireEntry } from './ref-context.ts';
@@ -39,6 +40,7 @@ type EditRefArgs = {
 };
 
 const PACKAGES_FIELD = 'packages';
+const DECLINED_FIELD = 'declined_packages';
 const URL_FIELD = 'url';
 const BRANCH_FIELD = 'default_branch';
 const SUCCESS_EXIT_CODE = 0;
@@ -48,7 +50,7 @@ const DIFFERENT_KEY_MESSAGE = 'new url derives a different key — remove and re
 
 const refFieldNames = (): string =>
   Object.keys(zRefEntry.shape)
-    .filter((name) => name !== PACKAGES_FIELD)
+    .filter((name) => name !== PACKAGES_FIELD && name !== DECLINED_FIELD)
     .toSorted()
     .join(', ');
 
@@ -71,7 +73,8 @@ const remoteRewriteFailedMessage = (dest: string, cloneUrl: string, stderr: stri
  * symlinked ancestor under sources/ would otherwise get an OUTSIDE repo's origin rewritten — and
  * the caller would then persist the new url to config on top of it. A checkout-less dest still
  * passes the guard (its non-existing suffix resolves inside sources/), keeping the
- * added-but-never-synced edit path working. A failed rewrite (e.g. no `origin` remote configured)
+ * added-but-never-synced edit path working. A repository refs did not create is refused, as `sync`
+ * refuses it: its origin is not refs' to change. A failed rewrite (e.g. no `origin` remote configured)
  * surfaces as a `validationError` rather than silently leaving config and checkout out of sync. */
 const rewriteRemoteIfCheckedOut = async (
   ctx: CliContext,
@@ -81,6 +84,7 @@ const rewriteRemoteIfCheckedOut = async (
   if (!isGitCheckout(opts.dest)) {
     return;
   }
+  await ensureManagedCheckout(ctx.runner, { dest: opts.dest, hooksDir: opts.home.hooksDir });
   // `--` for the same reason as in `cloneRepo`: end option parsing so a flag-shaped url can only
   // be read as a url. The failure here is quieter than a clone's. `git remote set-url origin
   // --push <url>` reads `--push` as an option and writes the PUSH url, leaving the fetch url
@@ -161,6 +165,9 @@ const editTopLevelField = async (
   if (field === PACKAGES_FIELD) {
     throw usageError(PACKAGES_USAGE_MESSAGE);
   }
+  if (field === DECLINED_FIELD) {
+    throw usageError('use --package <name> --decline or --undecline with --path <path>');
+  }
   if (!isRefField(field)) {
     throw usageError(unknownFieldMessage(field));
   }
@@ -175,8 +182,11 @@ const editTopLevelField = async (
   return { new: updated[field], old, updated };
 };
 
-const runEditRef = (ctx: CliContext, args: EditRefArgs): Promise<EditData> => {
-  const home = resolveHome(ctx.env);
+const editUnderHomeLock = (
+  ctx: CliContext,
+  home: RefsHome,
+  args: EditRefArgs,
+): Promise<EditData> => {
   const { field, opts, query, value } = args;
   return withLock(home, 'home', async () => {
     const config = await readConfig(home);
@@ -202,6 +212,20 @@ const runEditRef = (ctx: CliContext, args: EditRefArgs): Promise<EditData> => {
       old: normalizeEditValue(result.old),
     };
   });
+};
+
+/** Editing `url` writes to the checkout, so it also holds the ref's own lock, taken first as
+ * `remove` does: the other order could wait for a `remove` that waits for the home lock. The key is
+ * looked up before either lock because it names the first one, and again under both. */
+const runEditRef = async (ctx: CliContext, args: EditRefArgs): Promise<EditData> => {
+  const home = resolveHome(ctx.env);
+  if (args.field !== URL_FIELD || args.opts.packageName !== undefined) {
+    return editUnderHomeLock(ctx, home, args);
+  }
+  const key = matchRefKey(await readConfig(home), args.query);
+  return withLock(home, refLockName(key), () =>
+    editUnderHomeLock(ctx, home, { ...args, query: key }),
+  );
 };
 
 export { runEditRef };

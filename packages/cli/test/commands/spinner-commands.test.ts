@@ -66,6 +66,7 @@ describe('refs doctor: spinner', () => {
           'spinner: Checking Git',
           'spinner: Checking what Git is configured to run',
         ]);
+        expect(labels).toContain('spinner: Checking refs home permissions');
         expect(labels).toContain('spinner: Comparing registered packages with the checkouts');
         expect(timeline.indexOf('spinner: stop')).toBe(firstOutput(timeline) - 1);
       }),

@@ -79,9 +79,8 @@ const setupEditFixtureWithSettingsSuffixRef = async (homeDir: string): Promise<E
 };
 
 /** Like `setupEditFixture`, but also clones a real fixture repo directly into `REF_KEY`'s checkout
- * path and swaps in a real `SpawnRunner` — for the `url` edit case that must actually rewrite the
- * checkout's `origin` remote. */
-const setupEditFixtureWithCheckout = async (homeDir: string): Promise<EditFixture> => {
+ * path, as a person would, and swaps in a real `SpawnRunner`: refs did not make this checkout. */
+const setupEditFixtureWithManualClone = async (homeDir: string): Promise<EditFixture> => {
   const { ctx, stderr, stdout } = await setupEditFixture(homeDir);
   ctx.runner = new SpawnRunner();
   const home = resolveHome(ctx.env);
@@ -94,6 +93,17 @@ const setupEditFixtureWithCheckout = async (homeDir: string): Promise<EditFixtur
   return { ctx, stderr, stdout };
 };
 
+/** The same, carrying the marker refs puts on a checkout of its own — for the `url` edits that must
+ * actually rewrite the checkout's `origin` remote. */
+const setupEditFixtureWithCheckout = async (homeDir: string): Promise<EditFixture> => {
+  const fixture = await setupEditFixtureWithManualClone(homeDir);
+  const home = resolveHome(fixture.ctx.env);
+  await fixture.ctx.runner.run('git', ['config', '--local', 'core.hooksPath', home.hooksDir], {
+    cwd: checkoutPath(home, zRefKey.parse(REF_KEY)),
+  });
+  return fixture;
+};
+
 export {
   PACKAGE_NAME,
   REF_ENTRY,
@@ -103,6 +113,7 @@ export {
   parseSoleEnvelope,
   setupEditFixture,
   setupEditFixtureWithCheckout,
+  setupEditFixtureWithManualClone,
   setupEditFixtureWithSettingsSuffixRef,
 };
 export type { EditEnvelope };
