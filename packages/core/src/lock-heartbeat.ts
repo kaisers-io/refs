@@ -54,7 +54,6 @@ const armTimer = (opts: HeartbeatOptions, state: HeartbeatState): void => {
     if (state.stopped) {
       return;
     }
-    // eslint-disable-next-line no-use-before-define -- mutually recursive with `runTick`; see above
     state.inFlight = runTick(opts, state);
   }, opts.intervalMs);
   // An unref'd timer may not fire when nothing else keeps the loop alive — the right trade: in that

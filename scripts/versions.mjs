@@ -72,7 +72,8 @@ const reportProblems = () => {
 };
 
 const describe = (value) => (value === undefined ? '(no version field)' : JSON.stringify(value));
-const isPlainObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const isPlainObject = (value) =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
 /** Readers return `undefined` after recording why, so one broken file never hides the other. */
 const readText = async (file) => {
@@ -124,7 +125,11 @@ const readJsonSite = async (file) => {
   if (data === undefined) {
     return;
   }
-  return { file, rewrite: (version) => rewriteJson({ file, text, version }), values: [{ label: `${file} .version`, value: data.version }] };
+  return {
+    file,
+    rewrite: (version) => rewriteJson({ file, text, version }),
+    values: [{ label: `${file} .version`, value: data.version }],
+  };
 };
 
 const parseSkillPin = (body) => {
@@ -178,13 +183,17 @@ const expectedFrom = (sites) => {
   if (typeof version === 'string' && version.length > 0) {
     return version;
   }
-  problem(`${SOURCE_OF_TRUTH} has no usable .version — found ${describe(version)}; without it there is nothing to check the other sites against`);
+  problem(
+    `${SOURCE_OF_TRUTH} has no usable .version — found ${describe(version)}; without it there is nothing to check the other sites against`,
+  );
 };
 
 const check = async () => {
   const sites = await readSites();
   const expected = expectedFrom(sites);
-  for (const { label, value } of expected === undefined ? [] : sites.flatMap((site) => site.values)) {
+  for (const { label, value } of expected === undefined
+    ? []
+    : sites.flatMap((site) => site.values)) {
     if (value !== expected) {
       problem(`${label} says ${describe(value)}, but ${SOURCE_OF_TRUTH} is ${expected}`);
     }
@@ -208,12 +217,20 @@ const writeEdits = async (edits, version) => {
       // eslint-disable-next-line no-await-in-loop -- sequential is the point: it bounds the damage
       await writeFile(join(ROOT, file), text);
     } catch (error) {
-      const done = edits.slice(0, index).map((edit) => edit.file).join(', ') || 'nothing';
+      const done =
+        edits
+          .slice(0, index)
+          .map((edit) => edit.file)
+          .join(', ') || 'nothing';
       problem(`${file} could not be written: ${error.message}`);
-      problem(`the tree is half-bumped: ${done} already at ${version}, ${file} possibly partly written, every site after it untouched — revert those before retrying`);
+      problem(
+        `the tree is half-bumped: ${done} already at ${version}, ${file} possibly partly written, every site after it untouched — revert those before retrying`,
+      );
       return;
     }
-    console.log(`${file}: ${before === version ? `already ${version}` : `${before} -> ${version}`}`);
+    console.log(
+      `${file}: ${before === version ? `already ${version}` : `${before} -> ${version}`}`,
+    );
   }
   console.log(`every version site now declares ${version}`);
 };

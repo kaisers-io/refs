@@ -2,14 +2,12 @@ import type { DeclinedPackage, PackageEntry, WorkspaceScan } from '@kaisers-io/r
 import type { LocationQuery, VerifyOutcome } from './package-location.ts';
 import type { MemberDiscovery, ScanOnce } from './drift-discovery.ts';
 import type { StructureIssue, StructureReport } from './drift-report.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import {
   applyDeclines,
   scanOnceFor,
   unregisteredMembers,
   unregisteredRoot,
 } from './drift-discovery.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import { isIssueStatus, rollUp } from './drift-report.ts';
 import { classifyAgainstScan } from './package-location.ts';
 import { errorMessageOf } from '../output.ts';

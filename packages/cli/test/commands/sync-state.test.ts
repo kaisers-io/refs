@@ -2,7 +2,6 @@ import type { RefKey, RefState, RefsHome } from '@kaisers-io/refs-core';
 import { applySyncSuccess, recordFailure } from '../../src/commands/sync-state.ts';
 import { describe, expect, it } from 'vitest';
 import { initHome, realContextFor, withTempHome } from '../helpers/add-support.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import {
   readConfig,
   readState,

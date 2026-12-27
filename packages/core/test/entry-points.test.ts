@@ -11,7 +11,6 @@ import { tmpdir } from 'node:os';
 // library is involved: `resolve.exports` and `resolve-pkg-maps` both require the caller to supply
 // the conditions, which is exactly the input refs does not have.
 
-// eslint-disable-next-line node/no-sync -- test fixture setup, sync is fine
 const freshPackage = (manifest: Record<string, unknown>): string => {
   // eslint-disable-next-line node/no-sync -- test fixture setup, sync is fine
   const dir = mkdtempSync(join(tmpdir(), 'refs-entry-'));

@@ -14,7 +14,6 @@ import {
   withTempHome,
 } from '../helpers/add-support.ts';
 import type { CliContext } from '../../src/context.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import type { ErrorEnvelope } from '../helpers/add-support.ts';
 import { SLOW_IO_TIMEOUT_MS } from '../helpers/timeouts.ts';
 import { createFixtureRepo } from '../helpers/fixture-repo.ts';

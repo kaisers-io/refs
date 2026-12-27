@@ -193,7 +193,9 @@ const report = (inventory, { metadata }, failing) => {
     `pnpm audit covered ${metadata.totalDependencies} packages; ${LOCKFILE} holds ${inventory.packages.size} ` +
       `registry packages (${perDocument(inventory)}).`,
   );
-  console.log(`pnpm metadata by severity, ignored advisories included: ${JSON.stringify(metadata.vulnerabilities)}`);
+  console.log(
+    `pnpm metadata by severity, ignored advisories included: ${JSON.stringify(metadata.vulnerabilities)}`,
+  );
   console.log(`advisories at low or above, after auditConfig ignores: ${failing.length}`);
 };
 

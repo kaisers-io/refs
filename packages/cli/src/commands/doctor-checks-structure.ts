@@ -1,10 +1,8 @@
 import type { Config, RefsHome } from '@kaisers-io/refs-core';
 import { RefsError, withLock } from '@kaisers-io/refs-core';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import type { StructureIssue, StructureReport } from './drift-report.ts';
 import type { CheckResult } from './doctor-types.ts';
 import type { ExistingCheckout } from './doctor-checks-checkouts.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import type { RepairCommands } from './drift-commands.ts';
 import { driftLines } from './drift-lines.ts';
 import { existingCheckouts } from './doctor-checks-checkouts.ts';

@@ -1,7 +1,6 @@
 import { cliOptsOf, emit, wrapAction } from '../output.ts';
 import { packageModeOf, runPackageMode } from './edit-modes.ts';
 import type { CliContext } from '../context.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import type { CreateOptions } from './edit-modes.ts';
 import type { RefsCommand } from './registry.ts';
 import { runEditRef } from './edit-ref.ts';

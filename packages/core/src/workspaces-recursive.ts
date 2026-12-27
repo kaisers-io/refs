@@ -4,9 +4,7 @@ import { join, posix } from 'node:path';
 import { CURRENT_DIR_SEGMENT } from './workspaces-shapes.ts';
 import type { Dirent } from 'node:fs';
 import type { ExcludedDirs } from './workspaces-expand.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import type { ExpandResult } from './workspaces-probe.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import type { PatternPlan } from './workspaces-pattern-plan.ts';
 import type { WorkspaceDiagnostic } from './workspaces-patterns.ts';
 import { reportLinkedDir } from './workspaces-symlinks.ts';

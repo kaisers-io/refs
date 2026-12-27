@@ -10,8 +10,8 @@
   },
   "scripts": {
     "lint": "oxlint",
-    "fmt": "oxfmt packages skills evals",
-    "fmt:check": "oxfmt --check packages skills evals",
+    "fmt": "oxfmt packages skills evals scripts",
+    "fmt:check": "oxfmt --check packages skills evals scripts",
     "typecheck": "pnpm -r run typecheck && tsc -p tsconfig.tools.json",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",

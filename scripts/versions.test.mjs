@@ -38,7 +38,8 @@ const WRONG = '9.9.9';
 
 // Fixture renderers, one per site, shaped like the real files: `"version"` always starts its own
 // line, because that is what the script's surgical rewrite anchors to.
-const pkg = (version) => `{\n  "name": "@kaisers-io/refs",\n  "version": "${version}",\n  "type": "module"\n}\n`;
+const pkg = (version) =>
+  `{\n  "name": "@kaisers-io/refs",\n  "version": "${version}",\n  "type": "module"\n}\n`;
 const pluginManifest = (version) =>
   `{\n  "name": "refs",\n  "version": "${version}",\n  "skills": "./refs",\n  "interface": { "displayName": "Refs" }\n}\n`;
 const skillDoc = (version) =>
@@ -74,15 +75,21 @@ const makeTree = async (overrides = {}) => {
 
 const run = (root, ...args) => {
   // eslint-disable-next-line node/no-sync -- a test shelling out to a CLI; async buys nothing here
-  const { status, stderr, stdout } = spawnSync(process.execPath, [join(root, 'scripts/versions.mjs'), ...args], {
-    encoding: 'utf8',
-  });
+  const { status, stderr, stdout } = spawnSync(
+    process.execPath,
+    [join(root, 'scripts/versions.mjs'), ...args],
+    {
+      encoding: 'utf8',
+    },
+  );
   const errors = stderr.split('\n').filter((line) => line.startsWith('::error::'));
   return { code: status, err: stderr, errors, out: stdout };
 };
 
 const readTree = (root) =>
-  Promise.all(Object.keys(FILES).map(async (file) => [file, await readFile(join(root, file), 'utf8')]));
+  Promise.all(
+    Object.keys(FILES).map(async (file) => [file, await readFile(join(root, file), 'utf8')]),
+  );
 
 test('--check passes on a consistent tree', async () => {
   const { code, out } = run(await makeTree(), '--check');
@@ -121,7 +128,10 @@ test('--check fails on a missing file', async () => {
 });
 
 test('--check fails when the source of truth has no usable version', async () => {
-  const { code, errors } = run(await makeTree({ [SOURCE]: '{\n  "name": "@kaisers-io/refs"\n}\n' }), '--check');
+  const { code, errors } = run(
+    await makeTree({ [SOURCE]: '{\n  "name": "@kaisers-io/refs"\n}\n' }),
+    '--check',
+  );
   strictEqual(code, EXIT_PROBLEMS);
   match(errors.join('\n'), /packages\/cli\/package\.json has no usable \.version/u);
 });
@@ -134,9 +144,18 @@ test('--check reports every problem in a single run', async () => {
   const { code, err, errors } = run(await makeTree(overrides), '--check');
   strictEqual(code, EXIT_PROBLEMS);
   strictEqual(errors.length, THREE, `expected three problems, got: ${err}`);
-  ok(errors.some((line) => line.includes(`${SOURCE} is not valid JSON`)), err);
-  ok(errors.some((line) => line.includes(`${SKILL} has no YAML frontmatter block`)), err);
-  ok(errors.some((line) => line.includes(`${SOURCE} has no usable .version`)), err);
+  ok(
+    errors.some((line) => line.includes(`${SOURCE} is not valid JSON`)),
+    err,
+  );
+  ok(
+    errors.some((line) => line.includes(`${SKILL} has no YAML frontmatter block`)),
+    err,
+  );
+  ok(
+    errors.some((line) => line.includes(`${SOURCE} has no usable .version`)),
+    err,
+  );
 });
 
 test('--set round-trips: --check passes afterwards, and only version lines moved', async () => {
@@ -149,7 +168,11 @@ test('--set round-trips: --check passes afterwards, and only version lines moved
   for (const [file, current] of await readTree(root)) {
     notStrictEqual(current, before.get(file), `${file} was not bumped`);
     // Undo the version substitution: anything else that moved would show up as a mismatch here.
-    strictEqual(current.replaceAll(NEXT, AT), before.get(file), `${file} changed outside its version line`);
+    strictEqual(
+      current.replaceAll(NEXT, AT),
+      before.get(file),
+      `${file} changed outside its version line`,
+    );
   }
 });
 
@@ -179,7 +202,8 @@ for (const good of ['0.6.0', '1.2.3', '1.2.3-rc.1', '1.2.3+build.5', '0.0.0']) {
 // Two "version"-shaped lines in the source of truth (one nested) trip the surgical rewrite's line
 // count check, which expects exactly one.
 test('--set refuses the whole bump when one site is unrewritable, and writes nothing', async () => {
-  const nested = '{\n  "name": "@kaisers-io/refs",\n  "version": "1.2.3",\n  "extra": {\n    "version": "1.2.3"\n  }\n}\n';
+  const nested =
+    '{\n  "name": "@kaisers-io/refs",\n  "version": "1.2.3",\n  "extra": {\n    "version": "1.2.3"\n  }\n}\n';
   const root = await makeTree({ [SOURCE]: nested });
   const before = new Map(await readTree(root));
   const { code, err } = run(root, '--set', NEXT);
@@ -204,17 +228,29 @@ const assertHalfBumped = (err) => {
 // site), so locking it is what recreates the case writeEdits's stop-on-first-failure `return`
 // exists for: skills/refs/SKILL.md is next in the sequence and must be left untouched. If that
 // `return` ever regressed into a `continue`, writeEdits would carry on and bump it anyway.
-test('--set names the half-bumped tree, and leaves the site after it untouched, when the first write fails', { skip: AS_ROOT }, async () => {
-  const root = await makeTree();
-  const locked = join(root, SOURCE);
-  await chmod(locked, READ_ONLY);
-  const { code, err } = run(root, '--set', NEXT);
-  await chmod(locked, READ_WRITE);
-  strictEqual(code, EXIT_PROBLEMS);
-  assertHalfBumped(err);
-  strictEqual(await readFile(join(root, SOURCE), 'utf8'), pkg(AT), 'the locked site was written despite the failure');
-  strictEqual(await readFile(join(root, SKILL), 'utf8'), skillDoc(AT), 'a later site was written despite the earlier failure');
-});
+test(
+  '--set names the half-bumped tree, and leaves the site after it untouched, when the first write fails',
+  { skip: AS_ROOT },
+  async () => {
+    const root = await makeTree();
+    const locked = join(root, SOURCE);
+    await chmod(locked, READ_ONLY);
+    const { code, err } = run(root, '--set', NEXT);
+    await chmod(locked, READ_WRITE);
+    strictEqual(code, EXIT_PROBLEMS);
+    assertHalfBumped(err);
+    strictEqual(
+      await readFile(join(root, SOURCE), 'utf8'),
+      pkg(AT),
+      'the locked site was written despite the failure',
+    );
+    strictEqual(
+      await readFile(join(root, SKILL), 'utf8'),
+      skillDoc(AT),
+      'a later site was written despite the earlier failure',
+    );
+  },
+);
 
 test('an unrecognised invocation is a usage error', async () => {
   const root = await makeTree();

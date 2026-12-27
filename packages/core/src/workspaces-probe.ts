@@ -18,7 +18,6 @@ import { CURRENT_DIR_SEGMENT } from './workspaces-shapes.ts';
 import type { Dirent } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { resolveInside } from './fs-containment.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import { toWorkspacePackage } from './workspaces-patterns.ts';
 
 type ProbedDir = {

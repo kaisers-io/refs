@@ -146,7 +146,6 @@ const withoutTrailingSeparators = (path: string): string => {
  * directory while an existing one gave `unverifiable`: the same oracle, one component higher. */
 const absenceIsInside = async (packageDir: string, path: string): Promise<boolean> => {
   let at = withoutTrailingSeparators(path);
-  // eslint-disable-next-line no-await-in-loop -- each step depends on the previous one's result
   for (let located = await resolveInside(packageDir, at); ;) {
     if (located.kind !== 'missing' || dirname(at) === at) {
       return located.kind === 'inside';

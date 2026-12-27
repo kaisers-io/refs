@@ -1,7 +1,6 @@
 import { SpawnRunner, resolveHome } from '@kaisers-io/refs-core';
 import { describe, expect, it } from 'vitest';
 import { seedConfig, seedState } from '../helpers/ref-fixtures.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import type { RunResult } from '@kaisers-io/refs-core';
 import { cliBundle } from '../helpers/printed-command.ts';
 import { shellQuote } from '../../src/shell-quote.ts';

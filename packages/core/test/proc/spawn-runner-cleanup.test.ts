@@ -1,7 +1,6 @@
 import { access, mkdtemp, rm } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { execFile, spawn } from 'node:child_process';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import type { ChildProcess } from 'node:child_process';
 import { SLOW_IO_TIMEOUT_MS } from '../helpers/timeouts.ts';
 import { setTimeout as delay } from 'node:timers/promises';

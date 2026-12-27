@@ -17,7 +17,6 @@ import {
   resolveAddSource,
 } from './add-source.ts';
 import { buildProposalPackages, registeredRootName } from './add-packages.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import {
   checkoutPath,
   detectDefaultBranch,

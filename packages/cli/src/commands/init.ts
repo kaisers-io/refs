@@ -12,7 +12,6 @@ import { cliOptsOf, emit, wrapAction } from '../output.ts';
 import type { CliContext } from '../context.ts';
 import type { RefsCommand } from './registry.ts';
 import type { RefsHome } from '@kaisers-io/refs-core';
-// eslint-disable-next-line import/no-relative-parent-imports -- package.json lives at the package root, one level above src/
 import pkg from '../../package.json' with { type: 'json' };
 
 // Printed verbatim in human mode and mirrored into `data.skill_hint` in json mode — this string

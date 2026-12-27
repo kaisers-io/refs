@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { SLOW_IO_TIMEOUT_MS } from '../helpers/timeouts.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import { SpawnRunner } from '../../src/proc/runner.ts';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';

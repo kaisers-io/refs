@@ -1,5 +1,4 @@
 import type { Proposal, RefsHome } from '@kaisers-io/refs-core';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import { SpawnRunner, checkoutPath, readConfig, resolveHome } from '@kaisers-io/refs-core';
 import { access, mkdir, mkdtemp, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { initHome, realContextFor, runAddDryRunJson } from './add-support.ts';
@@ -8,7 +7,6 @@ import type { ResolvedSource } from '../../src/commands/add-source.ts';
 import { createFixtureRepo } from './fixture-repo.ts';
 import { expect } from 'vitest';
 import { join } from 'node:path';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import { resolveAddSource } from '../../src/commands/add-source.ts';
 import { tmpdir } from 'node:os';
 
