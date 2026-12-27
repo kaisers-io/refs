@@ -39,14 +39,14 @@ type WithoutDefaults<Shape extends z.ZodRawShape> = {
 };
 
 const removeDefaults = <Shape extends z.ZodRawShape>(shape: Shape): WithoutDefaults<Shape> =>
-  // Object.fromEntries necessarily widens to a homogeneous [string, ZodTypeAny][] tuple list,
+  // Object.fromEntries necessarily widens to a homogeneous [string, ZodType][] tuple list,
   // losing the per-key correlation TS could otherwise track — this is the single, well-contained
   // assertion needed to restore the precise `WithoutDefaults<Shape>` type computed above. The
   // runtime shape (same keys, each unwrapped + optional) matches the asserted type exactly.
   Object.fromEntries(
     Object.entries(shape).map(([key, schema]) => [
       key,
-      (schema as z.ZodDefault<z.ZodTypeAny>).removeDefault().optional(),
+      (schema as z.ZodDefault<z.ZodType>).unwrap().optional(),
     ]),
   ) as unknown as WithoutDefaults<Shape>;
 

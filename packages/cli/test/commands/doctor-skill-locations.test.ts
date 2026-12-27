@@ -7,6 +7,7 @@ import {
   writeSkillIn,
 } from '../helpers/doctor-skill-support.ts';
 import { join } from 'node:path';
+import { rmCommand } from '../../src/shell-quote.ts';
 import { withTempHome } from '../helpers/add-support.ts';
 
 // WHERE `doctor`'s `skill` check looks, and how several copies of one skill collapse into a single
@@ -176,6 +177,40 @@ describe('doctor: skill check across two independent copies', () => {
       const result = await skillCheckOf(homeDir, CURRENT);
       expect(result.status).toBe('warn');
       expect(result.detail).toContain('Codex');
+    });
+  });
+});
+
+// The installer defaults to the project. Without `-g` it leaves a stale global copy as it is and
+// adds a second one to the project, so the warning would survive the command it printed.
+describe('doctor: the update command for a stale copy', () => {
+  it.each(['.agents', '.claude'])('is global for ~/%s', async (dir) => {
+    expect.hasAssertions();
+    await withTempHome(async (homeDir) => {
+      await writeSkillAt(homeDir, dir, skillSource(STALE));
+      const result = await skillCheckOf(homeDir, CURRENT);
+      expect(result.detail).toMatch(/npx skills add kaisers-io\/refs -g$/u);
+    });
+  });
+
+  // The installer never writes to `~/.codex`, with or without `-g`.
+  it('removes the old copy first for ~/.codex', async () => {
+    expect.hasAssertions();
+    await withTempHome(async (homeDir) => {
+      await writeSkillAt(homeDir, '.codex', skillSource(STALE));
+      const result = await skillCheckOf(homeDir, CURRENT);
+      const removal = rmCommand(join(homeDir, '.codex', 'skills', 'refs'));
+      expect(result.detail).toContain(`: ${removal} && npx skills add kaisers-io/refs -g`);
+    });
+  });
+
+  it.each(['.agents', '.claude'])('is for the project for ./%s', async (dir) => {
+    expect.hasAssertions();
+    await withTempHome(async (homeDir) => {
+      const cwd = join(homeDir, 'project');
+      await writeSkillAt(cwd, dir, skillSource(STALE));
+      const result = await skillCheckOf(homeDir, CURRENT, { cwd });
+      expect(result.detail).toMatch(/npx skills add kaisers-io\/refs$/u);
     });
   });
 });

@@ -22,8 +22,18 @@ type RefsHome = {
 
 // `resolve()` the configured root so a relative REFS_HOME (e.g. "./refs-home") still yields
 // absolute derived paths — every command and the containment guards below assume absolute paths.
+//
+// An empty value is refused: `resolve('')` is the current directory, which `refs init` would then
+// fill and set to 0700. It is what an unset variable in a script expands to, so the caller most
+// likely meant some other directory, and the default would be a guess at which.
 const resolveHome = (env: NodeJS.ProcessEnv): RefsHome => {
-  const root = resolve(env['REFS_HOME'] ?? join(homedir(), '.kaisers-io', 'refs'));
+  const configured = env['REFS_HOME'];
+  if (configured === '') {
+    throw validationError(
+      'REFS_HOME is set but empty — set it to a directory, or unset it to use ~/.kaisers-io/refs',
+    );
+  }
+  const root = resolve(configured ?? join(homedir(), '.kaisers-io', 'refs'));
   return {
     cacheDir: join(root, 'cache'),
     configPath: join(root, 'config.toml'),

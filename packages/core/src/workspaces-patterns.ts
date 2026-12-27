@@ -50,7 +50,7 @@ type WorkspaceDiagnostic =
   | ({ kind: 'manifest_unreadable' } & Place)
   | { kind: 'no_workspace_declaration' }
   // The declaration file is there and names workspaces, but nothing usable came out of it. The
-  // pnpm reader is a line parser, not a YAML parser, so valid flow style (`packages: ["a/*"]`)
+  // pnpm reader is a line parser, not a YAML parser, so a multiline inline list
   // yields zero patterns. Without this the repo would be indistinguishable from one that
   // declares no workspaces at all — and would then look like a complete, trustworthy scan.
   | { kind: 'workspace_declaration_unparsed'; file: string }

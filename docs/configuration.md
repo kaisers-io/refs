@@ -20,6 +20,9 @@ relocates the whole tool:
 export REFS_HOME=/path/to/somewhere
 ```
 
+A relative path is taken from the current directory. An empty value is refused with a validation
+error (exit 3): it usually comes from a variable that is not set.
+
 On Windows, PowerShell needs its own syntax, and the obvious form only lasts as long as the
 window stays open:
 
@@ -34,6 +37,10 @@ To keep it, write it to your user environment once:
 ```
 
 Sessions started before that call keep the old value, so open a new shell afterwards.
+
+Each checkout stores the path of the hooks directory, so after moving a home, `refs doctor` reports all
+of them. Delete `sources/` in the moved home and run `refs sync` to clone them again. That discards
+anything of yours in there.
 
 The default is deliberately `~/.kaisers-io/refs`, not the shorter `~/.refs`: "refs" is a
 generic word that overlaps git's own `refs/` terminology (branches, tags, `refs/heads/`,
