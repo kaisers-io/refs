@@ -229,9 +229,9 @@ const innerCheckouts = (home: RefsHome, config: Config, key: RefKey): string[] =
 // The entry is dropped before the ref lock is released, so whoever waits for that lock next finds
 // the ref either whole or gone, unless the removal failed and said so. `refs sync` relies on it: it
 // looks the ref up again once it holds the lock (`sync-checkout.ts`), and a gap here would let it
-// clone a ref that is being removed. Ref lock first, home lock inside it, is the only nesting in
-// the CLI: nothing takes a ref lock while holding the home lock, so the two cannot wait for each
-// other.
+// clone a ref that is being removed. Ref lock first, home lock inside it, is the only order in the
+// CLI (`edit-ref.ts` nests them too): nothing takes a ref lock while holding the home lock, so the
+// two cannot wait for each other.
 const runRemove = async (ctx: CliContext, query: string): Promise<RemoveResult> => {
   const home = resolveHome(ctx.env);
   const config = await readConfig(home);

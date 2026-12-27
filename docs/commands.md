@@ -282,7 +282,8 @@ Mutates exactly one field, in one of three modes — or changes which packages a
 
 Editing `url` re-canonicalizes the value and rejects it if it would derive a _different_
 ref key (use `refs remove` + `refs add` to re-key a ref); if a checkout already exists, its
-`origin` remote is rewritten to match.
+`origin` remote is rewritten to match. A checkout refs did not create is refused with `conflict`,
+and neither it nor the config is changed.
 
 `--create` is a distinct mode, not an upsert: an ordinary field edit naming a package that is
 not registered still fails with `not_found`, so a typo in `--package` can never turn into a new
