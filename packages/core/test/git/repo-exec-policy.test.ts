@@ -50,7 +50,7 @@ const upstreamTrackingScript = async (marker: string): Promise<string> => {
   await git(dir, ['config', 'user.email', 'fixture@example.com']);
   await git(dir, ['config', 'user.name', 'Fixture']);
   await git(dir, ['add', '-A']);
-  await git(dir, ['commit', '-q', '-m', 'tracks a script']);
+  await git(dir, ['commit', '--no-gpg-sign', '-q', '-m', 'tracks a script']);
   return dir;
 };
 
@@ -97,7 +97,7 @@ const scenario = async (): Promise<Scenario> => {
 const cloneThenUpdate = async (scene: Scenario): Promise<void> => {
   const cloneUrl = pathToFileURL(scene.upstream).href;
   await cloneRepo(runner, { cloneUrl, dest: scene.dest, hooksDir: scene.hooksDir, mode: 'full' });
-  await git(scene.upstream, ['commit', '-q', '--allow-empty', '-m', 'moves on']);
+  await git(scene.upstream, ['commit', '--no-gpg-sign', '-q', '--allow-empty', '-m', 'moves on']);
   await syncRef(runner, { defaultBranch: 'main', dir: scene.dest, hooksDir: scene.hooksDir });
 };
 
