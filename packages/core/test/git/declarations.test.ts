@@ -48,7 +48,7 @@ const write = (dir: string, relative: string, contents: unknown): void => {
 
 const commitAll = (dir: string, message: string): string => {
   git(dir, 'add', '-A');
-  git(dir, 'commit', '-qm', message);
+  git(dir, 'commit', '--no-gpg-sign', '-qm', message);
   // eslint-disable-next-line node/no-sync -- test fixture setup, sync is fine
   return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim();
 };
@@ -134,16 +134,27 @@ describe('a historical declaration that cannot be read at all', () => {
   );
 });
 
-describe('a declaration this reader cannot parse', () => {
+describe('pnpm declarations in history', () => {
+  it(
+    'recognises a change of list style as equivalent',
+    async () => {
+      expect.hasAssertions();
+      const dir = await declaredRepo();
+      write(dir, 'pnpm-workspace.yaml', 'packages: [packages/a, packages/b]\n');
+      const from = commitAll(dir, 'inline');
+      write(dir, 'pnpm-workspace.yaml', 'packages:\n  - packages/a\n  - packages/b\n');
+      const to = commitAll(dir, 'block');
+      await expect(packagesBefore(runner, { dir, from, to })).resolves.toBeDefined();
+    },
+    SLOW_IO_TIMEOUT_MS,
+  );
+
   it(
     'counts as narrowing rather than as declaring nothing',
     async () => {
       expect.hasAssertions();
       const dir = await declaredRepo();
-      // Flow style. `collectPnpmPatterns` reads block sequences only and returns `[]` — which, read
-      // as "declared nothing", makes the old declaration a subset of everything and hides the
-      // narrowing below it.
-      write(dir, 'pnpm-workspace.yaml', 'packages: [packages/a, packages/b]\n');
+      write(dir, 'pnpm-workspace.yaml', 'packages: [packages/a,\n  packages/b]\n');
       const from = commitAll(dir, 'one');
       write(dir, 'pnpm-workspace.yaml', 'packages:\n  - packages/a\n');
       write(dir, 'packages/new/package.json', { name: '@x/b', version: '2.0.0' });

@@ -1,7 +1,7 @@
 import { PNPM_WORKSPACE_FILE, ROOT_MANIFEST, membershipNarrowed } from './declarations.ts';
 import { basename, dirname } from 'node:path';
+import { extractPackageName, parseJsonManifest } from '../workspaces-parse.ts';
 import type { Runner } from '../proc/runner.ts';
-import { extractPackageName } from '../workspaces-parse.ts';
 import { isTruncated } from '../proc/runner.ts';
 
 // Which package NAMES the repository already had before a sync range — the evidence a caller needs
@@ -154,7 +154,7 @@ const nameAt = async (
     return undefined;
   }
   try {
-    const data = JSON.parse(stdout) as Record<string, unknown>;
+    const data = parseJsonManifest(stdout) as Record<string, unknown>;
     return { name: extractPackageName(data) };
   } catch {
     return undefined;
