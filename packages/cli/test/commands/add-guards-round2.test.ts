@@ -210,3 +210,21 @@ describe('refs add: checkout identity — cosmetic url variance', () => {
     SLOW_IO_TIMEOUT_MS,
   );
 });
+
+describe('file URL validation', () => {
+  it('reports malformed percent encoding in file URLs as validation', async () => {
+    expect.hasAssertions();
+    await withResetExitCode(() =>
+      withTempHome(async (homeDir) => {
+        const { ctx, stdout } = realContextFor(homeDir);
+        await initHome(ctx);
+        await run(ctx, ['node', 'refs', 'add', 'file:///a/%ZZ', '--dry-run', '--json']);
+        expect(process.exitCode).toBe(EXIT.VALIDATION);
+        expect((parseLastEnvelope(stdout) as ErrorEnvelope).error).toStrictEqual({
+          code: 'validation',
+          message: 'not a supported git url: invalid percent encoding in file url path',
+        });
+      }),
+    );
+  });
+});

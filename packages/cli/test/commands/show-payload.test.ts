@@ -7,7 +7,6 @@ import {
   seedState,
 } from '../helpers/ref-fixtures.ts';
 import { withResetExitCode, withTempHome } from '../helpers/add-support.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import type { RefsHome } from '@kaisers-io/refs-core';
 import { pinnedGit } from '../helpers/pinned-git.ts';
 import { run } from '../../src/main.ts';

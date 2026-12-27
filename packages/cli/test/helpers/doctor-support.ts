@@ -1,5 +1,4 @@
 import type { Config, FakeRunner, RefsHome } from '@kaisers-io/refs-core';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import { SCHEMA_VERSION, resolveHome, zConfig } from '@kaisers-io/refs-core';
 import { initHome, parseLastEnvelope } from './add-support.ts';
 import type { CliContext } from '../../src/context.ts';

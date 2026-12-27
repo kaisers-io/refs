@@ -3,7 +3,6 @@ import { configBackupPath, migrateConfig, resolveHome, withLock } from '@kaisers
 import type { CliContext } from '../context.ts';
 import type { RefsCommand } from './registry.ts';
 import { basename } from 'node:path';
-// eslint-disable-next-line import/no-relative-parent-imports -- package.json lives at the package root, one level above src/
 import pkg from '../../package.json' with { type: 'json' };
 
 type MigrateData = {

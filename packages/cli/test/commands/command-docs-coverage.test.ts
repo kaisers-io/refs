@@ -18,11 +18,9 @@ type Commands = ReturnType<typeof buildProgram>['commands'];
 
 type Section = { readonly command: string; readonly text: string };
 
-const escaped = (text: string): string => text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
-
 /** The text under the `## \`refs <command>` heading, up to the next second-level heading. */
 const sectionOf = (doc: string, command: string): Section | undefined => {
-  const heading = new RegExp(`^## \`refs ${escaped(command)}[\` ].*$`, 'mu');
+  const heading = new RegExp(`^## \`refs ${RegExp.escape(command)}[\` ].*$`, 'mu');
   const start = heading.exec(doc);
   if (start === null) {
     return undefined;
@@ -44,7 +42,7 @@ const gapsIn = (file: string, doc: string, commands: Commands): string[] =>
       .filter((gap) => !UNDOCUMENTED.has(gap))
       .filter((gap) => {
         const flag = gap.slice(gap.lastIndexOf(' ') + 1);
-        return !new RegExp(String.raw`${escaped(flag)}(?![\w-])`, 'u').test(section.text);
+        return !new RegExp(String.raw`${RegExp.escape(flag)}(?![\w-])`, 'u').test(section.text);
       });
   });
 

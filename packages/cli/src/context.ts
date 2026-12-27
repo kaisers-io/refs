@@ -3,7 +3,6 @@ import { SpawnRunner, commandTimeoutMs } from '@kaisers-io/refs-core';
 import type { Spinner } from './spinner.ts';
 import { createSpinner } from './spinner.ts';
 import { homedir } from 'node:os';
-// eslint-disable-next-line import/no-relative-parent-imports -- package.json lives at the package root, one level above src/
 import pkg from '../package.json' with { type: 'json' };
 
 // Every side effect the CLI can perform (reading env, writing stdout/stderr, shelling out,

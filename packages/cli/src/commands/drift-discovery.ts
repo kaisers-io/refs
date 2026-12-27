@@ -4,7 +4,6 @@ import type {
   WorkspacePackage,
   WorkspaceScan,
 } from '@kaisers-io/refs-core';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import {
   detectWorkspacePackagesDetailed,
   lookupPackagePath,
@@ -125,7 +124,7 @@ const ROOT_PACKAGE_PATH = '.';
 const byName = (packages: readonly WorkspacePackage[]): Map<string, string[]> => {
   const grouped = new Map<string, string[]>();
   for (const pkg of packages) {
-    grouped.set(pkg.name, [...(grouped.get(pkg.name) ?? []), pkg.path]);
+    grouped.getOrInsert(pkg.name, []).push(pkg.path);
   }
   return grouped;
 };

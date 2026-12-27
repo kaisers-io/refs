@@ -1,5 +1,4 @@
 import type { CloneMode, Proposal } from '@kaisers-io/refs-core';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import { EXIT, readConfig, resolveHome, writeConfig } from '@kaisers-io/refs-core';
 import {
   corruptCheckoutHead,
@@ -37,7 +36,7 @@ import { writePendingProposal } from '../../src/commands/add-dry-run.ts';
 // `add-description-required.test.ts` — that fallback was removed; see its own header comment.)
 
 const BOGUS_ORIGIN = 'https://example.com/someone/else.git';
-// A `git remote get-url origin` value carrying an embedded credential — the secret-echo case
+// A stored origin url carrying an embedded credential — the secret-echo case
 // For the origin-mismatch conflict message below.
 const CREDENTIALED_BOGUS_ORIGIN = 'https://token:sekrit@example.com/someone/else.git';
 // A named `CloneMode | undefined` value rather than a literal `undefined` at the call site below

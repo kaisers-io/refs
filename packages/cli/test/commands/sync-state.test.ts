@@ -2,7 +2,6 @@ import type { RefKey, RefState, RefsHome } from '@kaisers-io/refs-core';
 import { applySyncSuccess, recordFailure } from '../../src/commands/sync-state.ts';
 import { describe, expect, it } from 'vitest';
 import { initHome, realContextFor, withTempHome } from '../helpers/add-support.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import {
   readConfig,
   readState,
@@ -14,7 +13,7 @@ import {
 import type { RefSyncOutcome } from '../../src/commands/sync-checkout.ts';
 
 // Unit coverage for `sync-state.ts`'s persistence semantics that the sync e2e suite can't reach
-// cheaply: the branch-rename config write's defensive no-op (ref removed mid-run), and
+// cheaply: that nothing is written for a ref removed mid-run, the branch-rename config write, and
 // `buildSyncedState`'s carry-over rules (a success drops a stale `last_error`; the effective clone
 // mode is carried from previous state only when this round didn't reclone).
 
@@ -70,15 +69,18 @@ describe('applySyncSuccess: branch rename persistence', () => {
     });
   });
 
-  it('still records state when the ref has meanwhile been removed from config', async () => {
+  it.each([
+    ['a success', (home: RefsHome) => applySyncSuccess(home, REF_KEY, RENAMED_OUTCOME)],
+    ['a failure', (home: RefsHome) => recordFailure(home, REF_KEY, 'offline')],
+  ])('records nothing for %s once the ref has been removed', async (_case, persist) => {
     expect.hasAssertions();
     await withTempHome(async (homeDir) => {
       const home = await setupHome(homeDir, { configured: false });
-      await applySyncSuccess(home, REF_KEY, RENAMED_OUTCOME);
+      await persist(home);
       const config = await readConfig(home);
       expect(config.refs[REF_KEY]).toBeUndefined();
       const state = await readState(home);
-      expect(state.refs[REF_KEY]?.head_sha).toBe(NEW_SHA);
+      expect(state.refs[REF_KEY]).toBeUndefined();
     });
   });
 });
@@ -162,13 +164,10 @@ const messageOf = (length: number): string => {
 const recordAndReadBack = async (message: string): Promise<string> => {
   let recorded = '';
   await withTempHome(async (homeDir) => {
-    const { ctx } = realContextFor(homeDir);
-    await initHome(ctx);
-    const home = resolveHome(ctx.env);
-    const key = zRefKey.parse('github.com/acme/widget');
-    await recordFailure(home, key, message);
+    const home = await setupHome(homeDir, { configured: true });
+    await recordFailure(home, REF_KEY, message);
     const state = await readState(home);
-    recorded = state.refs[key]?.last_error ?? '';
+    recorded = state.refs[REF_KEY]?.last_error ?? '';
   });
   return recorded;
 };

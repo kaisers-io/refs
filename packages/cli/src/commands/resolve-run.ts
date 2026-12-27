@@ -177,7 +177,6 @@ const runResolve = async (ctx: CliContext, opts: ResolveOptions): Promise<Resolv
     return first;
   }
   assertSyncable(first.checkout, first.key);
-  // eslint-disable-next-line node/no-sync -- `…AfterSync` names the sequencing, not a sync fs call; the rule matches the name suffix only
   return await syncThenDescribe(ctx, { key: first.key, opts, target });
 };
 
@@ -185,7 +184,6 @@ const runResolve = async (ctx: CliContext, opts: ResolveOptions): Promise<Resolv
  * may have created the checkout, moved packages within it, or advanced state. Reusing any part of
  * the pre-sync answer is precisely the mistake the mandatory second `resolve` call existed to
  * avoid — the one this flag exists to make unnecessary. */
-// eslint-disable-next-line node/no-sync -- the name describes ordering, not a synchronous fs call
 const syncThenDescribe = async (
   ctx: CliContext,
   args: {

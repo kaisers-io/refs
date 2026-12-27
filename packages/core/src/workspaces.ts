@@ -27,19 +27,15 @@ import type {
   WorkspacePackage,
   WorkspaceScan,
 } from './workspaces-patterns.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import { deduplicateAndSort, sortDiagnostics } from './workspaces-patterns.ts';
 import { isNegatedPattern, matchesPattern, negatedBody } from './workspaces-shapes.ts';
 import { partitionProbes, probePackageDirs } from './workspaces-probe.ts';
 import { probeRootPackage, withoutClaimedRoot } from './workspaces-root.ts';
 import type { DeclaredPattern } from './workspaces-parse.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import type { ExcludedDirs } from './workspaces-expand.ts';
 import type { ExpandResult } from './workspaces-probe.ts';
 import type { ScanBudget } from './workspaces-recursive.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import { expandGlobPattern } from './workspaces-expand.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import { newScanBudget } from './workspaces-recursive.ts';
 import { readDeclarations } from './workspaces-declarations.ts';
 

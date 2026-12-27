@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import type { ExpandResult } from '../src/workspaces-probe.ts';
 import type { ScanBudget } from '../src/workspaces-recursive.ts';
 import { excludedDirsFor } from '../src/workspaces.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import { expandRecursive } from '../src/workspaces-recursive.ts';
 
 // The walk's BUDGET, and what it refuses to spend it on. Driven through `expandRecursive` with a

@@ -1,8 +1,9 @@
 import { DIR_MODE, FILE_MODE, SpawnRunner, resolveHome } from '@kaisers-io/refs-core';
-import { chmod, mkdir, mkdtemp, stat, symlink } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, rename, stat, symlink, writeFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import {
   initHome,
+  parseLastEnvelope,
   realContextFor,
   withResetExitCode,
   withTempHome,
@@ -10,6 +11,7 @@ import {
 import { SLOW_IO_TIMEOUT_MS } from '../helpers/timeouts.ts';
 import { cliBundle } from '../helpers/printed-command.ts';
 import { join } from 'node:path';
+import { run } from '../../src/main.ts';
 import { shellQuote } from '../../src/shell-quote.ts';
 import { tmpdir } from 'node:os';
 
@@ -36,7 +38,6 @@ const SUCCESS = 0;
 
 const modeOf = async (path: string): Promise<number> => {
   const stats = await stat(path);
-  // eslint-disable-next-line no-bitwise -- the file type bits are not what this asserts on
   return stats.mode & PERMISSION_BITS;
 };
 
@@ -134,6 +135,37 @@ describe.skipIf(process.platform === 'win32')('a home directory that is a symlin
   });
 });
 
+describe.skipIf(process.platform === 'win32')('permissions on existing home files', () => {
+  it.each(['config.toml', 'state.json'])('leaves the target of a linked %s alone', async (name) => {
+    expect.hasAssertions();
+    await withTempHome(async (homeDir) => {
+      const { ctx, stdout } = realContextFor(homeDir);
+      await initHome(ctx);
+      const target = join(homeDir, 'external');
+      await writeFile(join(homeDir, 'state.json'), '{}');
+      await rename(join(homeDir, name), target);
+      await chmod(target, WORLD_WRITABLE_FILE);
+      await symlink(target, join(homeDir, name));
+      await run(ctx, ['node', 'refs', 'init', '--json']);
+      expect(parseLastEnvelope(stdout)).toMatchObject({ ok: true });
+      await expect(modeOf(target)).resolves.toBe(WORLD_WRITABLE_FILE);
+    });
+  });
+
+  it('still tightens a regular state file', async () => {
+    expect.hasAssertions();
+    await withTempHome(async (homeDir) => {
+      const { ctx } = realContextFor(homeDir);
+      await initHome(ctx);
+      const { statePath } = resolveHome(ctx.env);
+      await writeFile(statePath, '{}');
+      await chmod(statePath, WORLD_WRITABLE_FILE);
+      await initHome(ctx);
+      await expect(modeOf(statePath)).resolves.toBe(FILE_MODE);
+    });
+  });
+});
+
 describe.skipIf(process.platform === 'win32')('a config left readable by an older refs', () => {
   it('is tightened by init even when nothing rewrites it', async () => {
     expect.hasAssertions();
@@ -152,18 +184,15 @@ describe.skipIf(process.platform === 'win32')('a config left readable by an olde
   });
 });
 
-describe.skipIf(process.platform === 'win32')('a file whose mode cannot be applied', () => {
-  it('fails rather than leaving it unrepaired and reporting the home ready', async () => {
+describe.skipIf(process.platform === 'win32')('home files with link loops', () => {
+  it.each(['configPath', 'statePath'] as const)('reports a loop at %s', async (key) => {
     expect.hasAssertions();
     await withResetExitCode(() =>
       withTempHome(async (homeDir) => {
         const { ctx, stderr } = realContextFor(homeDir);
         const home = resolveHome(ctx.env);
         await mkdir(home.root, { recursive: true });
-        // A self-referential link: `chmod` follows links, so this answers ELOOP. Only an ABSENT
-        // file is an ordinary outcome here — anything else means the repair did not happen, and
-        // `init` reporting the home ready would be a claim it had not established.
-        await symlink(home.configPath, home.configPath);
+        await symlink(home[key], home[key]);
 
         await initHome(ctx);
 
@@ -185,7 +214,6 @@ describe.skipIf(process.platform === 'win32')('what refs init leaves executable'
       // pins that the order of those two is still the one that leaves a runnable hook.
       const mode = await modeOf(join(home.hooksDir, 'pre-commit'));
 
-      // eslint-disable-next-line no-bitwise -- the owner-executable bit is exactly the assertion
       expect(mode & OWNER_EXECUTE).toBe(OWNER_EXECUTE);
     });
   });

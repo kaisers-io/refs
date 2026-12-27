@@ -13,12 +13,9 @@ import {
 } from './workspaces-probe.ts';
 import { join, posix } from 'node:path';
 import type { Dirent } from 'node:fs';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import type { ExpandResult } from './workspaces-probe.ts';
 import type { ScanBudget } from './workspaces-recursive.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import type { WildcardPlan } from './workspaces-shapes.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import { expandRecursive } from './workspaces-recursive.ts';
 import { resolveInside } from './fs-containment.ts';
 

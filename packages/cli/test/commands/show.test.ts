@@ -1,5 +1,4 @@
 import { EXIT, checkoutPath, resolveHome, zRefKey } from '@kaisers-io/refs-core';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import type { FakeRunner, RefsHome } from '@kaisers-io/refs-core';
 import { describe, expect, it } from 'vitest';
 import { markCheckoutPresent, seedConfig, seedState } from '../helpers/ref-fixtures.ts';

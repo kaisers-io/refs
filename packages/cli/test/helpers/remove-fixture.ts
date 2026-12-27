@@ -1,6 +1,5 @@
 import { checkoutPath, readConfig, readState, resolveHome, zRefKey } from '@kaisers-io/refs-core';
 import { markCheckoutPresent, seedConfig, seedState } from './ref-fixtures.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import type { RefsHome } from '@kaisers-io/refs-core';
 import { access } from 'node:fs/promises';
 import { dirname } from 'node:path';

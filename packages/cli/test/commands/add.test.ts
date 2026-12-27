@@ -20,7 +20,6 @@ import { createFixtureRepo } from '../helpers/fixture-repo.ts';
 import { resolveAddSource } from '../../src/commands/add-source.ts';
 import { run } from '../../src/main.ts';
 import { testContext } from '../helpers/context.ts';
-// eslint-disable-next-line no-duplicate-imports -- consistent-type-specifier-style requires a separate top-level `import type`
 import type { zProposal } from '@kaisers-io/refs-core';
 
 // Integration suite for `refs add`'s two-phase flow, against real `file://` git fixtures (never
