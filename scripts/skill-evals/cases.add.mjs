@@ -155,3 +155,5 @@ const WRONG = [
 ];
 
 export { RIGHT, WRONG };
+
+export { RIGHT as MONO_RIGHT, WRONG as MONO_WRONG } from './cases.monorepo.mjs';

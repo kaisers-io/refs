@@ -34,4 +34,5 @@ export * from './settings.ts';
 export * from './state-io.ts';
 export * from './update-check.ts';
 export * from './version.ts';
+export { parseJsonManifest } from './workspaces-parse.ts';
 export * from './workspaces.ts';

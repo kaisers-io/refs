@@ -156,14 +156,11 @@ const cap = (lines: readonly string[]): string[] => {
 
 /** Candidates bucketed by their first path segment, which is where a repository's own layout puts
  * the boundary that matters: `examples` is one answer, `packages` another. */
-const byTopLevel = (candidates: readonly StructureIssue[]): Map<string, StructureIssue[]> => {
-  const groups = new Map<string, StructureIssue[]>();
-  for (const issue of candidates) {
+const byTopLevel = (candidates: readonly StructureIssue[]): Map<string, StructureIssue[]> =>
+  Map.groupBy(candidates, (issue) => {
     const [top = CURRENT_DIR] = dirOf(issue.path).split('/');
-    groups.set(top, [...(groups.get(top) ?? []), issue]);
-  }
-  return groups;
-};
+    return top;
+  });
 
 /** A name declared at SEVERAL paths, which is the whole of that finding. A group names one
  * directory, so folding such a candidate into one drops the other places it was declared — and

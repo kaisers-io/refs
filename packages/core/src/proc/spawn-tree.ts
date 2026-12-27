@@ -49,7 +49,7 @@ const parseProcessTable = (text: string): Map<number, number[]> => {
     const fields = line.trim().split(/\s+/u).map(Number);
     if (fields.length === PS_COLUMN_COUNT && fields.every((field) => Number.isSafeInteger(field))) {
       const [pid = 0, ppid = 0] = fields;
-      children.set(ppid, [...(children.get(ppid) ?? []), pid]);
+      children.getOrInsert(ppid, []).push(pid);
     }
   }
   return children;

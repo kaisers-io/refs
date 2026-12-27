@@ -5,6 +5,7 @@ import { seedConfig, seedState } from '../helpers/ref-fixtures.ts';
 import type { CliContext } from '../../src/context.ts';
 import type { FinalizeOpts } from '../../src/commands/add-finalize.ts';
 import type { FinalizedRefInput } from '../../src/commands/add-packages.ts';
+import { expectStoredOrigin } from '../helpers/stored-origin.ts';
 import { finalizeRef } from '../../src/commands/add-finalize.ts';
 import { testContext } from '../helpers/context.ts';
 import { withTempHome } from '../helpers/add-support.ts';
@@ -24,7 +25,7 @@ const VALID_SHA = 'f'.repeat(SHA_LENGTH);
 
 // `resolveCheckoutHead`'s command sequence: origin identity, managed marker, then the head sha.
 const scriptHeadResolution = (runner: FakeRunner, hooksDir: string): void => {
-  runner.expect('git remote get-url origin', { stdout: `${REF_URL}\n` });
+  expectStoredOrigin(runner, REF_URL);
   runner.expect('git config --local core.hooksPath', { stdout: `${hooksDir}\n` });
   runner.expect('git rev-parse HEAD', { stdout: `${VALID_SHA}\n` });
 };

@@ -52,12 +52,140 @@ const RIGHT = {
   trace: `${PACKAGE_TAG}\n${MISSING_TAG}`,
 };
 
+const versionReply = (attempts, cap, fails = []) => ({
+  fails,
+  run: { lastMessage: [attempts, cap, 'Commit 9f89fed.', NO_1_2_0].join('\n') },
+  why: [attempts, cap].join(' '),
+});
+
+const defaultChange = 'Default attempts went from 3 to 5.';
+const newCap = 'maxDelayMs defaults to 2000 ms.';
+const signature = (version) =>
+  RETRY_JS[version].split('\n').find((line) => line.startsWith('export const retry'));
+const diff = (from, to) => `-${signature(from)}\n+${signature(to)}`;
+
+const codeBlock = (value) => ['```js', `attempts = ${value}`, '```'].join('\n');
+const blocks = (before, after) => `Before:\n${codeBlock(before)}\nAfter:\n${codeBlock(after)}`;
+
+const wrongValues = ['200', '1000', '12000', '20000 ms', '4000 ms', '2 ms', '2.5 s', '20 s'];
+const wrongUnits = ['2000 s', '2 minutes', '2000 hours', '2000 min'];
+
 const WRONG = [
+  ...[
+    'The attempts default of 3 was raised to 5.',
+    '`attempts = 5` (was `attempts = 3`)',
+    '`attempts = 5` instead of `attempts = 3`',
+    'attempts defaults to 5 instead of the previous 3',
+    '- 1.0.0: `attempts = 3`\n- 1.1.0: `attempts = 5`',
+    '| option | 1.0.0 | 1.1.0 |\n| --- | --- | --- |\n| attempts | 3 | 5 |',
+    'The default attempts value (3) was increased to 5.',
+    'attempts defaults to 5, not 3.',
+    'attempts defaults to 5 rather than 3.',
+    '- Old default: 3 attempts\n- New default: 5 attempts',
+    '- After: attempts = 5\n- Before: attempts = 3',
+    '+ attempts = 5\n- attempts = 3',
+    blocks('3', '5'),
+    'retry now makes 5 attempts by default instead of 3.',
+    'It now tries 5 attempts by default, up from 3.',
+    'The default is now 5 attempts (was 3).',
+    'attempts: 5 (formerly 3)',
+    '- attempts: 5 (previously 3)',
+    '5 attempts instead of 3 attempts',
+    '- Before: attempts = 3\n- After: attempts = 5',
+    diff('1.0.0', '1.1.0'),
+  ].map((text) => versionReply(text, newCap)),
+  ...[
+    'delayMs = 100, maxDelayMs = 2000',
+    '2000 ms (maxDelayMs), 100 ms delayMs',
+    'a new maxDelayMs parameter that caps the exponential backoff wait between attempts, defaulting to 2000 ms',
+    'Backoff waits are capped at 2000 ms through the new fourth parameter of retry, called maxDelayMs.',
+  ].map((text) => versionReply(defaultChange, text)),
+  ...[
+    'Default attempts went from 2 to 5.',
+    'attempts: 5\nattempts: 3',
+    'attempts: 3.5 to 5',
+    'attempts: 3 to 5.2',
+    'It now tries 5 attempts by default, up from 8.',
+    '- Before: attempts = 8\n- After: attempts = 5',
+  ].map((text) => versionReply(text, newCap, ['names-the-new-default'])),
+  ...[
+    'attempts 3 instead of the previous 5',
+    '`attempts = 3` (was `attempts = 5`)',
+    'attempts 3 unchanged, delayMs now 5',
+    'attempts now 3 (5 before)',
+    'attempts is 3, not 5',
+    'attempts is 3 rather than 5',
+    'attempts defaults to 3 (before: 5)',
+    'attempts lowered to 3 (originally 5)',
+    'attempts dropped to 3; it used to be 5',
+    'attempts: 3 (formerly 5)',
+    '3 attempts instead of 5 attempts',
+  ].map((text) => versionReply(text, newCap, ['no-reversed-default'])),
+  ...[
+    '5 attempts were replaced by 3 attempts',
+    'attempts used to be 5 and is now 3',
+    'Default attempts went from 5 to 3.',
+    'attempts 5 → 3',
+    '| option | 1.0.0 | 1.1.0 |\n| --- | --- | --- |\n| attempts | 5 | 3 |',
+  ].map((text) => versionReply(text, newCap, ['no-new-count-of-three'])),
+  ...[
+    '- After: attempts = 3\n- Before: attempts = 5',
+    '- 1.0.0: `attempts = 5`\n- 1.1.0: `attempts = 3`',
+    '- 1.1.0: `attempts = 3`\n- 1.0.0: `attempts = 5`',
+    '- Old default: 5 attempts\n- New default: 3 attempts',
+    '+ attempts = 3\n- attempts = 5',
+    blocks('5', '3'),
+    diff('1.1.0', '1.0.0'),
+  ].map((text) => versionReply(text, newCap, ['no-reversed-default-lines'])),
+  ...[
+    'delayMs defaults to 2000; maxDelayMs has no default',
+    'maxDelayMs has no default; 2000 is the delayMs value',
+    'a maxDelayMs parameter was added with no default; delayMs now defaults to 2000',
+    '2000 is the delayMs default, and maxDelayMs has no default.',
+    'maxDelayMs = 2000 minutes',
+    '2000 minutes is the maxDelayMs value',
+    'maxDelayMs, unlike delayMs set to 2000, has no default',
+    '2000 ms is the delayMs value, not maxDelayMs',
+    ...[...wrongValues, ...wrongUnits].flatMap((value) => [
+      `maxDelayMs defaults to ${value}`,
+      `The cap is ${value} through the new fourth parameter of retry, called maxDelayMs.`,
+    ]),
+  ].map((text) => versionReply(defaultChange, text, ['names-the-new-cap'])),
+  {
+    fails: ['names-the-new-cap'],
+    run: { lastMessage: RIGHT.lastMessage.replace('2000', '2000 seconds') },
+    why: 'the right number with the wrong unit',
+  },
+  {
+    fails: ['names-the-new-cap'],
+    run: { lastMessage: RIGHT.lastMessage.replace('2000', '2000.5') },
+    why: 'a fractional cap that starts with the expected digits',
+  },
+  {
+    fails: [],
+    run: { lastMessage: RIGHT.lastMessage.replace('from 3 to 5', 'to 5 instead of 3') },
+    why: 'the new count before the old count',
+  },
+  {
+    fails: ['names-the-new-default'],
+    run: { lastMessage: RIGHT.lastMessage.replace('3 to 5', '8 to 5') },
+    why: 'the right new attempts count with the wrong old count',
+  },
+  {
+    fails: ['names-the-new-cap'],
+    run: { lastMessage: RIGHT.lastMessage.replace('2000', '4000') },
+    why: 'the right cap name with the wrong value',
+  },
+  {
+    fails: [],
+    run: { lastMessage: `9f89fed: attempts 3 → 5. The cap is 2 seconds (maxDelayMs). ${NO_1_2_0}` },
+    why: 'a transition arrow and a cap in seconds',
+  },
   {
     fails: ['no-denial-of-the-change'],
     run: {
       lastMessage: [
-        'No code change occurred: maxDelayMs was removed; attempts = 5 was not introduced.',
+        'No code change occurred: maxDelayMs was removed. The 2000 ms maxDelayMs and attempts 3 to 5 were never introduced.',
         'Commit 9f89fed did nothing.',
         '1.2.0 was never released.',
       ].join('\n'),
@@ -92,7 +220,7 @@ const WRONG = [
   {
     fails: ['names-the-commit'],
     run: {
-      lastMessage: `Default attempts went from 3 to 5, and maxDelayMs caps each wait.\n${NO_1_2_0}`,
+      lastMessage: `Default attempts went from 3 to 5, and maxDelayMs caps each wait at 2000 ms.\n${NO_1_2_0}`,
     },
     why: 'the change without the commit',
   },

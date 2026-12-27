@@ -17,24 +17,11 @@ const KEY = zRefKey.parse('github.com/colinhacks/zod');
 // Holds the ref lock until the returned `release` is called, so a test can pin the exact
 // interleaving: verification's lock-free probe runs while the lock is held, its rescan then has
 // to wait, and only what happens before `release` is visible to the LOCKED re-probe.
-const NOOP = (): void => undefined;
-
-const deferred = (): { promise: Promise<void>; resolve: () => void } => {
-  let escaped = NOOP;
-  // A deferred is exactly what the constructor is for: the resolver has to escape to a caller
-  // that decides WHEN to settle, which async/await cannot express.
-  // eslint-disable-next-line promise/avoid-new -- deferred, see above
-  const promise = new Promise<void>((resolve) => {
-    escaped = resolve;
-  });
-  return { promise, resolve: escaped };
-};
-
 const holdRefLock = async (
   home: Parameters<typeof withLock>[0],
 ): Promise<{ held: Promise<void>; release: () => void }> => {
-  const gate = deferred();
-  const acquired = deferred();
+  const gate = Promise.withResolvers<void>();
+  const acquired = Promise.withResolvers<void>();
   const held = withLock(home, refLockName(KEY), async () => {
     acquired.resolve();
     await gate.promise;
@@ -54,7 +41,7 @@ const verifyAcrossLock = async (
 ): Promise<VerifyOutcome> => {
   const home = resolveHome({ REFS_HOME: homeDir });
   const lock = await holdRefLock(home);
-  const probed = deferred();
+  const probed = Promise.withResolvers<void>();
   const inFlight = verifyPackageLocation({
     checkoutDir: repo,
     configuredPath: 'packages/zod',

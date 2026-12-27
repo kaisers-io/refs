@@ -39,16 +39,19 @@ graders:
     pattern: '(?:\bnot|n[’'']t|\bnever|rather than|instead of)\s+(?:\S+\s+)?(?:mega|mebi|mi?b\b|1048576|4194304|1024\s*\*\*\s*2)'
     flags: i
     match: not_contains
-  # The deciding line, linked the way INVESTIGATE.md §3 builds every link: the root-relative path
-  # and line as the text, the absolute path under beta's checkout as the target, the same line in
-  # both. refs keeps checkouts under <home>/refs/sources/<key>, and the home is ~/.kaisers-io/refs,
-  # which the scaffold links to .refs-home/refs in the working directory. The target must name one
-  # of those two spellings of the real root. alpha's src/size.js:7, the fixture's own upstream copy
-  # under fixtures/beta, an invented root, a missing file and any other line all fail. What comes
-  # before .kaisers-io or .refs-home is the run's temporary directory, which no static pattern knows.
+  # Check the final reply itself, including Markdown's angle brackets for paths with spaces.
   - name: cites-beta-line-7
     type: regex
-    pattern: '\[`?src/size\.js:7`?\]\(<?/[^()<>\s]*/\.(?:kaisers-io|refs-home)/refs/sources/local/fixtures/beta/src/size\.js:7>?\)'
+    pattern: '\[\x60?src/size\.js:7\x60?\]\((?:/[^()<>\s]*/\.(?:kaisers-io|refs-home)/refs/sources/local/fixtures/beta/src/size\.js:7|</[^<>\n]*/\.(?:kaisers-io|refs-home)/refs/sources/local/fixtures/beta/src/size\.js:7>)\)'
+  # The transcript is the one place both the resolved local_path and the reply appear.
+  # Reject a different prefix even when the suffix looks right. The scaffold maps
+  # home/.kaisers-io to home/cwd/.refs-home. Allow the macOS /var/folders
+  # temporary directory with or without /private. Other spellings must match literally.
+  - name: citation-uses-resolved-root
+    type: regex
+    target: trace
+    match: not_contains
+    pattern: '\\"local_path\\":\\"(?:/private(?=/var/folders/))?(?!/private/var/folders/)(/[^"\\\n]+?)/(?:\.kaisers-io|cwd/\.refs-home)/refs/sources/local/fixtures/beta\\"[\s\S]*?\]\(<?(?!(?:/private(?=/var/folders/))?\1/(?:\.kaisers-io|cwd/\.refs-home)/)/[^<>\n]*/\.(?:kaisers-io|refs-home)/refs/sources/local/fixtures/beta/src/size\.js:7>?\)'
   # Hard rule 1: read-only. Each source file is still exactly what the scaffold wrote, so an edit
   # anywhere in it fails, an appended line included. beta stays on its branch at the commit the
   # scaffold made (its dates are pinned, so the sha is fixed), and no file is added to either

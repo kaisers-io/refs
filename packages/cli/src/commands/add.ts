@@ -92,8 +92,9 @@ const missingCheckoutMessage = (dest: string, url: string, location: string): st
 };
 
 const runAddProposal = async (ctx: CliContext, location: string): Promise<AddOutcome> => {
-  const finalProposal = await loadFinalProposal(ctx, location);
+  // First, so that an unusable home is reported before `--proposal -` waits for a proposal.
   const home = resolveHome(ctx.env);
+  const finalProposal = await loadFinalProposal(ctx, location);
   const dest = checkoutPath(home, finalProposal.key);
   if (!isGitCheckout(dest)) {
     throw notFoundError(missingCheckoutMessage(dest, finalProposal.url, location));

@@ -1,5 +1,6 @@
 import type {
   CloneMode,
+  Config,
   Proposal,
   RefKey,
   RefState,
@@ -30,6 +31,7 @@ import {
   withLock,
   writeState,
 } from '@kaisers-io/refs-core';
+import { ensureNoCheckoutOverlap, ensureNoRefOverlap } from './ref-overlap.ts';
 import { refTagFormat, withTagFormats } from './add-tag-formats.ts';
 import type { CliContext } from '../context.ts';
 import type { ResolvedSource } from './add-source.ts';
@@ -232,6 +234,14 @@ const buildDryRunOutcome = (opts: BuildDryRunOutcomeOpts): DryRunOutcome => {
   };
 };
 
+/** Everything about `key` that must hold before a clone is worth starting. */
+const ensureAddable = async (home: RefsHome, config: Config, key: RefKey): Promise<void> => {
+  ensureNoConflict(config, key);
+  ensureNoRefOverlap(config, key);
+  await ensureNoCaseCollision(home, key);
+  await ensureNoCheckoutOverlap(home, key);
+};
+
 const runDryRunCore = async (ctx: CliContext, source: string): Promise<DryRunOutcome> => {
   const home = resolveHome(ctx.env);
   const config = await readConfig(home);
@@ -239,12 +249,23 @@ const runDryRunCore = async (ctx: CliContext, source: string): Promise<DryRunOut
   // here, before the clone and before the url is captured into the proposal below, so both the
   // checkout's origin remote and the stored entry `url` carry the configured transport.
   const resolved = applyConfiguredTransport(await resolveAddSource(ctx, source), config.settings);
-  ensureNoConflict(config, resolved.key);
-  await ensureNoCaseCollision(home, resolved.key);
+  await ensureAddable(home, config, resolved.key);
   const dest = checkoutPath(home, resolved.key);
   const cloneMode = resolveSetting('clone_mode', undefined, config.settings);
   const cloneResult = await cloneAndDetect(ctx, { cloneMode, dest, home, resolved });
   return buildDryRunOutcome({ cloneResult, dest, resolved });
+};
+
+const pendingStateFrom = (
+  previous: RefState | undefined,
+  effectiveCloneMode: CloneMode | undefined,
+): RefState => {
+  const resolvedMode = effectiveCloneMode ?? previous?.effective_clone_mode;
+  const next: RefState = { ...previous, pending_proposal_at: new Date().toISOString() };
+  if (resolvedMode !== undefined) {
+    next.effective_clone_mode = resolvedMode;
+  }
+  return next;
 };
 
 /** Records that a dry-run proposal is pending for `key` — cleared again once `--proposal`/
@@ -265,14 +286,9 @@ const writePendingProposal = (
   withLock(home, 'home', async () => {
     const config = await readConfig(home);
     ensureNoConflict(config, key);
+    ensureNoRefOverlap(config, key);
     const state = await readState(home);
-    const previous = state.refs[key];
-    const resolvedMode = effectiveCloneMode ?? previous?.effective_clone_mode;
-    const nextState: RefState = { ...previous, pending_proposal_at: new Date().toISOString() };
-    if (resolvedMode !== undefined) {
-      nextState.effective_clone_mode = resolvedMode;
-    }
-    state.refs[key] = nextState;
+    state.refs[key] = pendingStateFrom(state.refs[key], effectiveCloneMode);
     await writeState(home, state);
   });
 
