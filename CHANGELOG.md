@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   now looks the ref up again before it touches the checkout and reports it as `failed`, naming the
   removal, and `refs remove` keeps the ref locked until its entry is gone, so that a sync cannot
   start in between.
+- **`refs edit <ref> url` leaves a clone refs did not make alone.** It rewrote the clone's `origin`, where
+  `refs sync` refuses to touch it. It now fails with `conflict` and changes nothing. It also waits for
+  another command that is working on the same ref.
 
 ## [0.21.0] - 2026-12-21
 
