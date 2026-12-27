@@ -3,6 +3,7 @@ import {
   errnoCode,
   isEnoent,
   isSafeSegment,
+  parseJsonManifest,
   readRegularFile,
   usageError,
 } from '@kaisers-io/refs-core';
@@ -85,7 +86,7 @@ const readManifest = async (path: string): Promise<InstalledInfo | undefined> =>
     return undefined;
   }
   try {
-    const parsed: unknown = JSON.parse(await readRegularFile(path, MANIFEST_MAX_BYTES));
+    const parsed: unknown = parseJsonManifest(await readRegularFile(path, MANIFEST_MAX_BYTES));
     const record =
       typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : {};
     const { name, version } = record;

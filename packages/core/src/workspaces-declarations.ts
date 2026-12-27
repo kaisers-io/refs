@@ -4,7 +4,12 @@
 // most repos and must never be reported as a failure, while a declaration that is present and
 // unreadable means the resulting scan may be missing packages.
 import { MANIFEST_MAX_BYTES, readRegularFile } from './fs-bounded-read.ts';
-import { collectPnpmPatternEntries, parseNpmWorkspaceEntries } from './workspaces-parse.ts';
+import {
+  collectPnpmPatternEntries,
+  parseJsonManifest,
+  parseNpmWorkspaceEntries,
+  withoutBom,
+} from './workspaces-parse.ts';
 import type { DeclaredPattern } from './workspaces-parse.ts';
 import type { WorkspaceDiagnostic } from './workspaces-patterns.ts';
 import { join } from 'node:path';
@@ -60,7 +65,7 @@ const collectNpmPatternsChecked = async (
 // failure, not an absence: the declaration is there, we just cannot use it.
 const parseNpmDeclaration = (content: string): CheckedPatterns => {
   try {
-    const npmData = JSON.parse(content) as Record<string, unknown>;
+    const npmData = parseJsonManifest(content) as Record<string, unknown>;
     return { ok: true, patterns: parseNpmWorkspaceEntries(npmData['workspaces']) };
   } catch {
     return { ok: false, patterns: [] };
@@ -81,7 +86,7 @@ const PNPM_PACKAGES_KEY = /^packages:/mu;
  * an empty declaration; `declarations.ts` needs the same distinction when reading history, where
  * treating it as empty hides a narrowing. */
 const declaresUnreadably = (content: string, patterns: readonly unknown[]): boolean =>
-  patterns.length === 0 && PNPM_PACKAGES_KEY.test(content);
+  patterns.length === 0 && PNPM_PACKAGES_KEY.test(withoutBom(content));
 
 const collectPnpmPatternsChecked = async (
   repoDir: string,

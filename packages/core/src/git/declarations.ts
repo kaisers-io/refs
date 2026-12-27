@@ -1,4 +1,4 @@
-import { collectPnpmPatterns, parseNpmWorkspaces } from '../workspaces-parse.ts';
+import { collectPnpmPatterns, parseJsonManifest, parseNpmWorkspaces } from '../workspaces-parse.ts';
 import type { Runner } from '../proc/runner.ts';
 import { declaresUnreadably } from '../workspaces-declarations.ts';
 import { isTruncated } from '../proc/runner.ts';
@@ -97,7 +97,7 @@ const npmPatternsAt = async (runner: Runner, opts: RangeOpts, rev: string): Prom
     return read.kind === 'absent' ? [] : [UNREADABLE];
   }
   try {
-    const data = JSON.parse(read.contents) as Record<string, unknown>;
+    const data = parseJsonManifest(read.contents) as Record<string, unknown>;
     return parseNpmWorkspaces(data['workspaces']);
   } catch {
     // Unparsable is not "declares nothing". The sentinel makes the OLD declaration unmatchable, so
