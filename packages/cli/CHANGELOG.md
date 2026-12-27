@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Correct doctor advice and progress labels, list only editable ref fields, and report malformed file URL escapes as validation errors.
 - **A `package.json` or `pnpm-workspace.yaml` that starts with a UTF-8 byte order mark is read.** The
   package was reported as `manifest_unreadable` and left out, or the workspace as undeclared. Node,
   npm and pnpm accept the mark, and refs now does so wherever it reads a manifest.

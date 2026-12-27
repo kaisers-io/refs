@@ -161,6 +161,10 @@ Adds a git reference in **two phases**: propose, then finalize. Exactly one of
    human/agent to fill in `description`), re-verifies the checkout's identity, and writes
    the ref into `config.toml`/`state.json`.
 
+With `REFS_ALLOW_FILE_URLS=1`, malformed percent encoding in a file URL path during
+`refs add --dry-run` gives exit 3 (`validation`) and
+`not a supported git url: invalid percent encoding in file url path`.
+
 `--description <text>` is a one-shot convenience that runs both phases in one process,
 using `<text>` as the **top-level** ref description and skipping proposal review — for
 when you already know what you want. It has one description, about the repository, so it
@@ -279,6 +283,10 @@ Mutates exactly one field, in one of three modes — or changes which packages a
 - `refs edit <ref> --package <name> --decline --path <p>` — records that a package the checkout
   declares at `<p>` is deliberately not registered, so `config-drift` stops reporting it as
   `unregistered`. `--undecline` with the same name and path withdraws that decision.
+
+The editable ref fields are `clone_mode`, `default_branch`, `description`, `git_transport`,
+`sync_ttl`, `tag_format`, and `url`. Editing `declined_packages` directly exits with code 2
+and reports `use --package <name> --decline or --undecline with --path <path>`.
 
 Editing `url` re-canonicalizes the value and rejects it if it would derive a _different_
 ref key (use `refs remove` + `refs add` to re-key a ref); if a checkout already exists, its
@@ -566,6 +574,9 @@ refs doctor --json
 with a detail saying which switch did it (`[updates].check`, `REFS_UPDATE_CHECK`, or CI
 detection). It never `fail`s: an unreachable registry is not a fault of your setup, and a `fail`
 would make `refs doctor` exit non-zero over it.
+
+The `home-modes` progress label is `Checking refs home permissions`. If an unexpected hook path
+cannot be printed in a command, `hooks-guard` advises `remove the unexpected entries manually`.
 
 Each check's `status` is `ok`, `warn`, or `fail`. As with `sync` (see
 [Exit codes](#exit-codes) above), the envelope is `{"ok":true,...}` even when a check
