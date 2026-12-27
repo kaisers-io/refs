@@ -40,6 +40,11 @@ describe('zSettings schema', () => {
 });
 
 describe('settings-inheritance invariant', () => {
+  it('leaves absent overrides unset so the global settings still apply', () => {
+    expect.hasAssertions();
+    expect(zRefSettingsOverride.parse({ sync_ttl: '2h' })).toStrictEqual({ sync_ttl: '2h' });
+  });
+
   it('every settings key is overridable per ref', () => {
     expect.hasAssertions();
     const settingsKeys = Object.keys(zSettings.shape).toSorted();

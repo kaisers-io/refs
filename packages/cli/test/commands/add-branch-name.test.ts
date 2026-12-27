@@ -42,6 +42,7 @@ const repoWithHostileHead = async (): Promise<string> => {
     '-c',
     'user.name=T',
     'commit',
+    '--no-gpg-sign',
     '-q',
     '--allow-empty',
     '-m',

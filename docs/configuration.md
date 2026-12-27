@@ -20,6 +20,9 @@ relocates the whole tool:
 export REFS_HOME=/path/to/somewhere
 ```
 
+A relative path is taken from the current directory. An empty value is refused with a validation
+error (exit 3): it usually comes from a variable that is not set.
+
 On Windows, PowerShell needs its own syntax, and the obvious form only lasts as long as the
 window stays open:
 

@@ -43,6 +43,11 @@ describe('resolveHome', () => {
     expect(isAbsolute(home.sourcesDir)).toBe(true);
     expect(home.root.endsWith(join('relative', 'dir'))).toBe(true);
   });
+
+  it('refuses an empty REFS_HOME instead of using the current directory', () => {
+    expect.hasAssertions();
+    expect(() => resolveHome({ REFS_HOME: '' })).toThrow(/REFS_HOME is set but empty/u);
+  });
 });
 
 describe('home: configBackupPath', () => {
