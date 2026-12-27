@@ -163,17 +163,14 @@ Adds a git reference in **two phases**: propose, then finalize. Exactly one of
 
 `--description <text>` is a one-shot convenience that runs both phases in one process,
 using `<text>` as the **top-level** ref description and skipping proposal review — for
-when you already know what you want. It only works when every DETECTED package (if any)
-already carries its own **non-empty** description from its manifest (an empty
-`"description": ""` — the `npm init -y` scaffold — counts as missing): `<text>` is never
-used as a per-package fallback. If one or more detected packages lack a description —
-including a single-package repo whose lone package has none — the one-shot fails with a
-validation error naming every affected package; run the two-phase flow instead, filling
-in each package's description in the proposal file before finalizing. A source with no
-detected packages (a plain, non-workspace repo) is unaffected — there's nothing to check.
-Note that an `npm:<pkg>` source without detected workspace packages can effectively never
-use the one-shot: its single seeded package entry is derived from the npm resolution
-alone and never carries a description, so such sources always need the two-phase flow.
+when you already know what you want. It has one description, about the repository, so it
+cannot describe a package: it works for a source with no detected packages, or whose only
+detected package is the repository root at `.`, which the text describes too. For anything
+else the one-shot fails (exit `3`), whether or not the packages' manifests carry
+descriptions, and prints the two-phase commands to run together with every package to
+describe. It registers no ref; the checkout it cloned stays, recorded as a pending add, and
+those commands reuse it. An `npm:<pkg>` source usually needs the two-phase flow, because its
+proposal registers that package; the exception is a package detected as the repository root.
 
 ### Examples
 
@@ -249,8 +246,8 @@ full `--json` envelope wrapping it (`{ok, data, warnings}`) — the exact stdout
 envelope first.
 
 Exit codes: `2` (neither/more than one of `--dry-run`/`--proposal`/`--description` given,
-or `<source>` missing), `3` (invalid proposal JSON/shape, or — `--description` only — one
-or more detected packages lack a description), `4` (finalizing
+or `<source>` missing), `3` (invalid proposal JSON/shape, or — `--description` only — the
+source has packages it cannot describe), `4` (finalizing
 a source whose checkout is missing), `5` (the ref is already configured).
 
 ---
@@ -505,8 +502,8 @@ refs doctor
 ```
 
 Runs the environment/integrity checks, always in this order: `git`, `git-exec-surfaces`, `node`, `config`,
-`hooks-guard`, `dirty-checkouts`, `config-drift`, `orphans`, `locks`, `skill`, `cli-update`, `ssh-auth` (the last one only runs
-when a configured ref uses an `ssh` transport URL). Every check runs to completion
+`home-modes`, `hooks-guard`, `dirty-checkouts`, `config-drift`, `orphans`, `locks`, `skill`, `cli-update`, `ssh-auth`
+(the last one only runs when a configured ref uses an `ssh` transport URL). Every check runs to completion
 regardless of earlier failures.
 
 ```bash
@@ -519,11 +516,21 @@ refs doctor --json
   "data": {
     "checks": [
       { "name": "git", "status": "ok", "detail": "git version 2.50.1 (Apple Git-155)" },
+      {
+        "name": "git-exec-surfaces",
+        "status": "ok",
+        "detail": "no configured hook, filter or fsmonitor command that refs leaves enabled"
+      },
       { "name": "node", "status": "ok", "detail": "v26.15.1" },
       {
         "name": "config",
         "status": "ok",
         "detail": "config is present and matches the current schema"
+      },
+      {
+        "name": "home-modes",
+        "status": "ok",
+        "detail": "no group or other permission bits on anything refs owns"
       },
       {
         "name": "hooks-guard",
@@ -537,6 +544,7 @@ refs doctor --json
         "detail": "every configured package path resolves in 2 checkout(s)"
       },
       { "name": "orphans", "status": "ok", "detail": "no orphaned checkouts under sources/" },
+      { "name": "locks", "status": "ok", "detail": "no locks held" },
       {
         "name": "skill",
         "status": "warn",
@@ -593,6 +601,14 @@ It reports presence, not safety, and reads the configuration from the refs home,
 `includeIf "gitdir:…"` section that applies only inside a checkout is not in its listing. `refs add`
 gives the same finding as a `warnings` entry beginning `git-exec-surfaces:`, read before it clones —
 a warning, not protection.
+
+### The `home-modes` check
+
+Reports whether anyone but the owner has permissions on the refs home, `sources/`, `locks/`, `hooks/`,
+`config.toml` or `state.json`. `hooks/` matters most: git runs what is in it during `refs sync`. A
+`warn` names each path with the mode it has and the one it should have, and `refs init` when that
+repairs it. A symlinked directory has to be fixed where it points. On Windows the check reports `ok` and that it does
+not apply.
 
 ### The `locks` check
 
@@ -958,8 +974,10 @@ refs show <ref> [--packages] [--tags]
 ```
 
 Shows a configured ref's entry, current state, resolved local checkout path, and package
-count, plus up to 5 recent tags (only when the checkout exists and is readable — always in
-human output, and in `--json` only under `--tags`).
+count, plus the first 5 tags as `git tag --sort=-version:refname` orders them (only when the
+checkout exists and is readable — always in human output, and in `--json` only under `--tags`). In a
+repository that tags per package they can all belong to one package, and the newest tag may not be
+among them.
 
 ```bash
 refs show zod
