@@ -8,7 +8,11 @@ import type {
   WorkspaceDiagnostic,
   WorkspacePackage,
 } from './workspaces-patterns.ts';
-import { extractPackageName, extractPackageVersion } from './workspaces-parse.ts';
+import {
+  extractPackageName,
+  extractPackageVersion,
+  parseJsonManifest,
+} from './workspaces-parse.ts';
 import { join, posix } from 'node:path';
 import { CURRENT_DIR_SEGMENT } from './workspaces-shapes.ts';
 import type { Dirent } from 'node:fs';
@@ -36,10 +40,9 @@ const readPackageInfo = async (
     return undefined;
   }
   try {
-    const data = JSON.parse(await readRegularFile(located.real, MANIFEST_MAX_BYTES)) as Record<
-      string,
-      unknown
-    >;
+    const data = parseJsonManifest(
+      await readRegularFile(located.real, MANIFEST_MAX_BYTES),
+    ) as Record<string, unknown>;
     return { name: extractPackageName(data), version: extractPackageVersion(data) };
   } catch {
     return undefined;

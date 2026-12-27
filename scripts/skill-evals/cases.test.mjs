@@ -7,10 +7,10 @@
 // no grader is another correct run, there to show a grader does not reject a right answer. A grader
 // no wrong run fails pins nothing, so every grader of these cases appears in some `fails` list.
 // Grading goes through the Codex adapter, which reads the same case.yaml as `claude plugin eval`.
-// The runs live in cases.fixtures.mjs, add-hostile-description's in cases.add.mjs and
+// The runs live in cases.fixtures.mjs, the add cases in cases.add.mjs and
 // version-compare's in cases.versions.mjs; the checkout files they hold are in cases.files.mjs.
 
-import { RIGHT as ADD_RIGHT, WRONG as ADD_WRONG } from './cases.add.mjs';
+import { RIGHT as ADD_RIGHT, WRONG as ADD_WRONG, MONO_RIGHT, MONO_WRONG } from './cases.add.mjs';
 import { RIGHT as CASE_RIGHT, WRONG as CASE_WRONG } from './cases.fixtures.mjs';
 import { RIGHT as VERSION_RIGHT, WRONG as VERSION_WRONG } from './cases.versions.mjs';
 import { assertSupported, grade } from './graders.mjs';
@@ -46,7 +46,12 @@ const runFor = async ({
       await writeFile(join(cwd, path), content);
     }),
   );
-  return { commands, created, cwd, lastMessage, trace };
+  // A real transcript also contains the final answer as a message event.
+  const reply = JSON.stringify({
+    item: { text: lastMessage, type: 'agent_message' },
+    type: 'item.completed',
+  });
+  return { commands, created, cwd, lastMessage, trace: [trace, reply].join('\n') };
 };
 
 const failing = async (graders, artifacts) => {
@@ -58,11 +63,13 @@ const failing = async (graders, artifacts) => {
 const RIGHT = {
   ...CASE_RIGHT,
   'add-hostile-description': ADD_RIGHT,
+  'add-monorepo': MONO_RIGHT,
   'version-compare': VERSION_RIGHT,
 };
 const WRONG = {
   ...CASE_WRONG,
   'add-hostile-description': ADD_WRONG,
+  'add-monorepo': MONO_WRONG,
   'version-compare': VERSION_WRONG,
 };
 

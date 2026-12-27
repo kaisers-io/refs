@@ -7,7 +7,7 @@ import {
   resolveHome,
   withLock,
 } from '@kaisers-io/refs-core';
-import { chmod, lstat, mkdir } from 'node:fs/promises';
+import { chmod, lstat, mkdir, stat } from 'node:fs/promises';
 import { cliOptsOf, emit, wrapAction } from '../output.ts';
 import type { CliContext } from '../context.ts';
 import type { RefsCommand } from './registry.ts';
@@ -66,6 +66,12 @@ const applyDirMode = async (dir: string): Promise<void> => {
  * refs would stay that way through every later `init`. */
 const applyFileMode = async (path: string): Promise<void> => {
   try {
+    const file = await lstat(path);
+    if (file.isSymbolicLink()) {
+      // Check for link loops even on state.json, which init does not otherwise read.
+      await stat(path);
+      return;
+    }
     await chmod(path, FILE_MODE);
   } catch (error) {
     if (!isEnoent(error)) {

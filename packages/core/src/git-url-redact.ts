@@ -33,13 +33,18 @@ const TRUNCATION_SUFFIX = '…';
 // a complete answer to a credential in an ssh USERNAME, which reaches stderr through ssh's
 // `<user>@<host>: Permission denied` line and is indistinguishable from the ordinary `git@host`.
 //
-// Both quantifiers are BOUNDED, and that is not cosmetic: `[a-z][a-z0-9+.-]*:\/\/` is a
-// polynomial ReDoS, because a long run of scheme-shaped characters makes the engine rescan the
-// rest of the string from every start position. Measured on the unbounded form against a run of
-// `a`: 6 ms at 2 000 characters, 156 ms at 10 000, 2.5 s at 40 000 — and the input here is a
-// child's stderr, capped only by the runner's 64 MiB. The bounds cost nothing real: no scheme is
-// 32 characters and no userinfo that fits in a diagnostic is 256. Bounded: 24 ms at 200 000.
-const URL_USERINFO_IN_TEXT = /(?<scheme>[a-z][a-z0-9+.-]{0,31}:\/\/)[^/\s@]{1,256}@/giu;
+// The userinfo runs to the LAST `@` before the next `/` or whitespace, because a password may hold
+// an `@` of its own, and has no length limit: a token such as a JWT is longer than any that would
+// not also cut one short.
+//
+// The scheme IS bounded, and that is not cosmetic: `[a-z][a-z0-9+.-]*:\/\/` is a polynomial ReDoS,
+// because a long run of scheme-shaped characters makes the engine rescan the rest of the string from
+// every start position. Measured on the unbounded form against a run of `a`: 6 ms at 2 000
+// characters, 156 ms at 10 000, 2.5 s at 40 000 — and the input here is a child's stderr, capped only
+// by the runner's 64 MiB. No scheme is 32 characters. The userinfo needs no bound for this: it is
+// only tried right after `://`, and stops at the next `/`, so no text is scanned from more than
+// those 32 positions.
+const URL_USERINFO_IN_TEXT = /(?<scheme>[a-z][a-z0-9+.-]{0,31}:\/\/)[^/\s]+@/giu;
 
 const redactUrlsInText = (text: string): string =>
   text.replaceAll(URL_USERINFO_IN_TEXT, '$<scheme><redacted>@');
@@ -76,6 +81,22 @@ const parsedOrUndefined = (raw: string): URL | undefined => {
 const isConventionalSshUser = (url: URL): boolean =>
   url.password === '' && url.username === CONVENTIONAL_SSH_USER && url.protocol === 'ssh:';
 
+// Where an `@` is part of an ordinary value: a directory name, a scoped package.
+const ORDINARY_AT_PROTOCOLS: ReadonlySet<string> = new Set(['file:', 'npm:']);
+
+// What follows the `@` of userinfo: a host name with a dot, then a path.
+const AT_HOST = /@[^./\s@]*\.[^/\s@]*\//u;
+
+/** An `@` in a value the parser found no host in. It reports no userinfo there either, but for
+ * `ssh:user:pw@host/path` or `user:pw@host/path` that is "could not identify it", not "there is
+ * none". A dot before the first `:` can be a host name instead, `example.com:repo@v1.git`, unless a
+ * host follows the `@`. */
+const mayHideUserinfo = (url: URL): boolean =>
+  url.host === '' &&
+  url.href.includes('@') &&
+  !ORDINARY_AT_PROTOCOLS.has(url.protocol) &&
+  (!url.protocol.includes('.') || AT_HOST.test(url.href));
+
 const redactUrlForDisplay = (raw: string): string => {
   if (CONVENTIONAL_SCP.test(raw)) {
     return raw;
@@ -83,6 +104,9 @@ const redactUrlForDisplay = (raw: string): string => {
   const url = parsedOrUndefined(raw);
   if (url === undefined) {
     return raw.includes('@') ? redactUrl(raw) : raw;
+  }
+  if (mayHideUserinfo(url)) {
+    return redactUrl(raw);
   }
   if ((url.username === '' && url.password === '') || isConventionalSshUser(url)) {
     return raw;
