@@ -7,7 +7,9 @@ import {
   cloneRepo,
   detectDefaultBranch,
   isGitCheckout,
+  notFoundError,
   packagesBefore,
+  readConfig,
   resolveSetting,
   syncRef,
   validationError,
@@ -206,6 +208,15 @@ const arrivalsFor = async (
   return before === undefined ? NOTHING_ARRIVED : { ...before, kind: 'arrivals' };
 };
 
+/** A batch reads its targets once, and a ref can wait behind slow ones long enough to be removed in
+ * the meantime. Asked under the ref lock, which `refs remove` holds until the entry is gone. */
+const ensureStillConfigured = async ({ home, key }: RefSyncContext): Promise<void> => {
+  const config = await readConfig(home);
+  if (!Object.hasOwn(config.refs, key)) {
+    throw notFoundError(`ref '${key}' was removed while this sync was running — nothing to sync`);
+  }
+};
+
 /** Runs the git side of one ref's sync under its per-ref lock only — no config/state write here,
  * see `sync-state.ts#applySyncSuccess` for the separate, sequential home-lock step.
  *
@@ -219,6 +230,7 @@ const arrivalsFor = async (
  * locator survives longest, and skipping it would make the probe blind to its own best case. */
 const syncCheckout = (ctx: CliContext, rsc: RefSyncContext): Promise<RefSyncOutcome> =>
   withLock(rsc.home, refLockName(rsc.key), async () => {
+    await ensureStillConfigured(rsc);
     const dest = checkoutPath(rsc.home, rsc.key);
     const outcome = await gitOutcomeFor(ctx, rsc, dest);
     const discovery = await arrivalsFor(ctx, dest, outcome);

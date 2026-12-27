@@ -1,5 +1,5 @@
 import { CLAIMS_DIRNAME, EXIT } from '@kaisers-io/refs-core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   expectCheck,
   expectGitVersion,
@@ -20,6 +20,20 @@ import { join } from 'node:path';
 const DEAD_PID = 2_147_483_647;
 const TOKEN = '11111111-2222-4333-8444-555555555555';
 const AN_HOUR_MS = 3_600_000;
+const OBSERVED = new Date('2024-01-01T12:00:00Z');
+const LEASE = new Date('2024-01-01T11:59:58Z');
+
+// Date.now is the inspection clock. Filesystem mtimes must be set separately.
+const inspectAtNoon = async (
+  ...args: Parameters<typeof runDoctorJson>
+): ReturnType<typeof runDoctorJson> => {
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(OBSERVED.getTime());
+  try {
+    return await runDoctorJson(...args);
+  } finally {
+    clock.mockRestore();
+  }
+};
 
 /** A lock whose lease timestamp is in the FUTURE. Every age in the report derives from it, so a
  * clock running backwards makes them all meaningless — a finding rather than a negative number. */
@@ -29,19 +43,21 @@ const seedSkewedLock = async (locksDir: string): Promise<void> => {
   const sidecar = join(lockPath, `lease-${TOKEN}`);
   await writeFile(sidecar, '');
   // The lease is measured from the sidecar's mtime, so that is where the skew has to be.
-  const ahead = new Date(Date.now() + AN_HOUR_MS);
+  const ahead = new Date(OBSERVED.getTime() + AN_HOUR_MS);
   await utimes(sidecar, ahead, ahead);
-  const meta = { acquired_at: new Date().toISOString(), pid: process.pid, token: TOKEN };
+  const meta = { acquired_at: OBSERVED.toISOString(), pid: process.pid, token: TOKEN };
   await writeFile(join(lockPath, 'meta.json'), JSON.stringify(meta));
 };
 
 const seedLock = async (locksDir: string, name: string, pid: number): Promise<void> => {
   const lockPath = join(locksDir, name);
   await mkdir(lockPath, { recursive: true });
-  await writeFile(join(lockPath, `lease-${TOKEN}`), '');
+  const sidecar = join(lockPath, `lease-${TOKEN}`);
+  await writeFile(sidecar, '');
+  await utimes(sidecar, LEASE, LEASE);
   await writeFile(
     join(lockPath, 'meta.json'),
-    JSON.stringify({ acquired_at: new Date().toISOString(), pid, token: TOKEN }),
+    JSON.stringify({ acquired_at: LEASE.toISOString(), pid, token: TOKEN }),
   );
 };
 
@@ -70,12 +86,12 @@ describe('refs doctor: locks check with a healthy holder', () => {
         await seedLock(home.locksDir, 'home', process.pid);
         expectGitVersion(runner);
 
-        const envelope = await runDoctorJson(ctx, stdout);
+        const envelope = await inspectAtNoon(ctx, stdout);
 
         // Listed, not warned about: "ok" here means the locking mechanism looks healthy, not that
         // the home is idle. Warning on ordinary concurrency would train the reader to ignore it.
         expectCheck(envelope, 'locks', {
-          detailContains: `recorded pid ${process.pid} present`,
+          detailContains: `recorded pid ${process.pid} present, 2s into`,
           status: 'ok',
         });
       }),
@@ -135,7 +151,7 @@ describe('refs doctor: locks check on a clock running backwards', () => {
         await seedSkewedLock(home.locksDir);
         expectGitVersion(runner);
 
-        const envelope = await runDoctorJson(ctx, stdout);
+        const envelope = await inspectAtNoon(ctx, stdout);
 
         // Every age in the report derives from this timestamp, so a clock running backwards makes
         // them all meaningless — which is a finding, not something to render as a negative number.
@@ -157,7 +173,7 @@ describe('refs doctor: locks check with a dead holder', () => {
         await seedLock(home.locksDir, 'ref.github.com_acme_alpha', DEAD_PID);
         expectGitVersion(runner);
 
-        const envelope = await runDoctorJson(ctx, stdout);
+        const envelope = await inspectAtNoon(ctx, stdout);
 
         expectCheck(envelope, 'locks', {
           detailContains: `recorded pid ${DEAD_PID} is not running`,

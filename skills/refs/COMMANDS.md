@@ -227,7 +227,7 @@ refs doctor
 }
 ```
 
-Checks always run in this order: `git`, `node`, `config`, `hooks-guard`,
+Checks always run in this order: `git`, `git-exec-surfaces`, `node`, `config`, `home-modes`, `hooks-guard`,
 `dirty-checkouts`, `config-drift`, `orphans`, `locks`, `skill`, `cli-update`, `ssh-auth` (the last only when some ref
 uses an ssh url). `status` is `ok` | `warn` | `fail`; `MAINTAIN.md` explains each check.
 
@@ -404,7 +404,8 @@ registers, not the ones the repository declares. For those, see `refs doctor` in
   per package), which is one way to discover package names for
   `refs edit <ref> <field> --package <name>` — `refs list --packages --json` gives the same
   names for every ref at once, and `refs resolve <pkg> --json` returns just the matching one.
-- `--tags` adds `sample_tags` (up to five recent tags) in `--json` mode. Off by default
+- `--tags` adds `sample_tags` (the first five tags in version order) in `--json` mode. In a repository
+  that tags per package they can all belong to one package, and need not include the newest. Off by default
   because producing it costs a `git tag` subprocess. Human output always probes for them,
   but only prints a `tags:` line when the probe found any.
 
