@@ -92,6 +92,20 @@ describe('the description guard', () => {
       /refs add 'file:\/\/\/tmp\/a repo' --dry-run --json > proposal\.json/u,
     );
   });
+});
+
+describe('the commands the description guard prints', () => {
+  it('does not repeat a user name from the source', () => {
+    expect.hasAssertions();
+    const detected: WorkspacePackage[] = [{ name: 'a', path: 'packages/a' }];
+    const packages = buildProposalPackages(detected, NO_NPM_DIRECTORY, NO_NPM_PKG_NAME);
+    const guard = (): void => {
+      requireDescribablePackages(packages, 'ssh://TOKEN@example.com/o/r.git');
+    };
+
+    expect(guard).toThrow(/two-phase flow instead:\nRepeat this command with --dry-run --json/u);
+    expect(guard).not.toThrow(/TOKEN/u);
+  });
 
   it("tells the reader to fill in the ref's own description too", () => {
     expect.hasAssertions();

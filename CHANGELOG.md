@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Credentials are redacted in more url shapes.** `ssh:user:password@host/path`, a password that
+  holds an `@`, and a token longer than 256 characters could appear in a message or in `refs show`, and
+  the hint `refs add --description` prints repeated the source url with its user name.
 - **`refs doctor` no longer reports `ssh-auth` as `ok` when it could not connect.** An ssh url whose
   user name begins with `-` was read by ssh as an option, and an unreachable host or network, or a
   server that hung up, counted as success. All of these are now a warning.

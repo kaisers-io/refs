@@ -17,6 +17,8 @@ const READABLE: readonly [string, string][] = [
   ['a file url', 'file:///Users/me/repos/thing'],
   ['an @ that is only in the path', 'https://example.com/o/re@po.git'],
   ['a host:path form whose @ is in the path', 'example.com:repo@v1.git'],
+  ['a file url whose @ is in the path', 'file:///srv/@scope/repo'],
+  ['a scoped npm source', 'npm:@scope/name'],
 ];
 
 const REDACTED: readonly [string, string, string][] = [
@@ -54,6 +56,26 @@ const REDACTED: readonly [string, string, string][] = [
     'the conventional name over a transport where the convention does not apply',
     'https://git@example.com/o/r.git',
     'https://<redacted>@example.com/o/r.git',
+  ],
+  [
+    'an ssh url missing its slashes, which parses without a host',
+    'ssh:user:PASSWORD@example.com/o/r.git',
+    '<redacted>@example.com/o/r.git',
+  ],
+  [
+    'an ssh url with an empty host',
+    'ssh:///user:PASSWORD@example.com/o/r.git',
+    'ssh://<redacted>@example.com/o/r.git',
+  ],
+  [
+    'userinfo without a scheme, which parses as one',
+    'user:PASSWORD@example.com/o/r.git',
+    '<redacted>@example.com/o/r.git',
+  ],
+  [
+    'the same with a dot in the user name, where a host name would be',
+    'first.last:PASSWORD@example.com/o/r.git',
+    '<redacted>@example.com/o/r.git',
   ],
 ];
 

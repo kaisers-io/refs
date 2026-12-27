@@ -6,8 +6,8 @@ import type {
   TagFormat,
   WorkspacePackage,
 } from '@kaisers-io/refs-core';
+import { addDryRunCommand } from '../shell-quote.ts';
 import { displaySafe } from '../output.ts';
-import { shellQuote } from '../shell-quote.ts';
 import { validationError } from '@kaisers-io/refs-core';
 
 // `packages`/`tag_format` shaping between the proposal shape (partial, machine-detected) and the
@@ -166,6 +166,14 @@ const packagesNeedingDescription = (
     .filter((name) => name !== rootPackageName)
     .toSorted();
 
+const dryRunStep = (source: string): string => {
+  const command = addDryRunCommand(source);
+  return command === undefined
+    ? 'Repeat this command with --dry-run --json in place of --description, saving its output to ' +
+        'proposal.json.'
+    : `  ${command} > proposal.json`;
+};
+
 /** Fails closed — before any write — when the `--description` one-shot detected any package other
  * than the repository root, naming ALL of them (the repo's established "list every offending key"
  * precedent — see `resolve.ts`'s multi-ref ambiguity message) rather than just the first. Validates
@@ -174,8 +182,8 @@ const packagesNeedingDescription = (
  * happened, and `runAddDescription` has already recorded it as a pending add (see its comment).
  *
  * The suggested commands carry the caller's own `source`, shell-quoted, rather than a `<source>`
- * placeholder: a printed command that cannot be run as printed is a bug here (`CLAUDE.md`). They
- * name the REF's description too — a dry-run proposal carries `description: ''`, which
+ * placeholder: a printed command that cannot be run as printed is a bug here (`CLAUDE.md`). A
+ * source with userinfo is not repeated, and prose takes the command's place. They name the REF's description too — a dry-run proposal carries `description: ''`, which
  * `zFinalProposal` rejects, so "describe every package" alone would send the reader into a second
  * failure. Each runnable command is on its own indented line; the prose between them never is.
  *
@@ -203,9 +211,6 @@ const requireDescribablePackages = (
   // INTO that layout are neutralised individually. The names come from the checkout's manifests,
   // and a name carrying an LF would otherwise add a line of its own to a refs error.
   //
-  // `source` is not neutralised and needs no gate: this message is only ever composed after a
-  // successful clone, and git refuses a url with a newline in it outright ("url contains a newline
-  // in its path component"), so what reaches here is a url git accepted.
   const names = Object.keys(proposalPackages)
     .toSorted()
     .map((name) => displaySafe(name))
@@ -213,7 +218,7 @@ const requireDescribablePackages = (
   throw validationError(
     'refs add --description cannot describe a package: it has one description, about the ' +
       'repository. Run the two-phase flow instead:\n' +
-      `  refs add ${shellQuote(source)} --dry-run --json > proposal.json\n` +
+      `${dryRunStep(source)}\n` +
       "Fill in the ref's own description, and one written from its own source for each package " +
       'below, then:\n' +
       '  refs add --proposal proposal.json\n' +
