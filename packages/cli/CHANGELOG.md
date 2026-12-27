@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **`refs add` and `refs sync` work when your git configuration rewrites the url.** With a mirror or
+  an ssh rewrite (`url.<base>.insteadOf`), `refs add` cloned and then refused its own checkout with
+  `conflict`, because it compared the rewritten url. It now compares the url stored in the checkout.
+  A checkout that rewrites urls in its own configuration, or that ends up with several origin urls,
+  is refused.
+
 ## [0.21.0] - 2026-12-21
 
 ### Changed

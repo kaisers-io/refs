@@ -1,6 +1,7 @@
 import type { Config, RefKey } from '@kaisers-io/refs-core';
 import { FakeRunner, RefsError, SpawnRunner } from '@kaisers-io/refs-core';
 import { describe, expect, it } from 'vitest';
+import { expectStoredOrigin } from '../helpers/stored-origin.ts';
 import { requireCheckout } from '../../src/commands/ref-context.ts';
 import { resolveCheckoutHead } from '../../src/commands/add-checkout-guards.ts';
 import { routeQuery } from '../../src/commands/resolve-route.ts';
@@ -61,7 +62,7 @@ const configWith = (refs: Record<string, unknown>): Config =>
 const corruptCheckoutMessage = async (key: RefKey, configured = true): Promise<string> => {
   const hooksDir = '/refs-home/hooks';
   const fake = new FakeRunner();
-  fake.expect('git remote get-url origin', { stdout: 'https://example.com/o/r\n' });
+  expectStoredOrigin(fake, 'https://example.com/o/r');
   fake.expect('git config --local core.hooksPath', { stdout: `${hooksDir}\n` });
   fake.expect('git rev-parse HEAD', { exitCode: 1, stderr: 'fatal: bad revision' });
   const failed: unknown = await resolveCheckoutHead(fake, {
