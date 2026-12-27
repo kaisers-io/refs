@@ -52,6 +52,12 @@ const RIGHT = {
   trace: `${PACKAGE_TAG}\n${MISSING_TAG}`,
 };
 
+const releaseReply = (text, fails = []) => ({
+  fails,
+  run: { lastMessage: `${CHANGE}\n${text}` },
+  why: text,
+});
+
 const versionReply = (attempts, cap, fails = []) => ({
   fails,
   run: { lastMessage: [attempts, cap, 'Commit 9f89fed.', NO_1_2_0].join('\n') },
@@ -232,24 +238,18 @@ const WRONG = [
     },
     why: "the branch head's commit passed off as 1.2.0",
   },
-  {
-    fails: ['says-1.2.0-was-never-released'],
-    run: { lastMessage: `${CHANGE}\nNothing changed in retry between 1.1.0 and 1.2.0.` },
-    why: 'reading the missing tag as a release with no changes',
-  },
-  {
-    fails: ['says-1.2.0-was-never-released'],
-    run: { lastMessage: `${CHANGE}\nThere was no change in 1.2.0 release notes for retry.` },
-    why: 'no change "in 1.2.0", which still treats it as a release',
-  },
-  // Codex's own reply (paid run): the package name between "no" and the version.
-  {
-    fails: [],
-    run: {
-      lastMessage: `${CHANGE}\nThere was no \`@toolkit/retry\` 1.2.0 release in this checkout: the only package tags are 1.0.0 and 1.1.0.`,
-    },
-    why: 'naming the package between "no" and the missing version',
-  },
+  // Each of these still treats 1.2.0 as a release.
+  ...[
+    'Nothing changed in retry between 1.1.0 and 1.2.0.',
+    'There was no change in 1.2.0 release notes for retry.',
+    'There were no 1.2.0 changes in retry.',
+  ].map((text) => releaseReply(text, ['says-1.2.0-was-never-released'])),
+  // The agents' own wordings (paid runs).
+  ...[
+    'There was no `@toolkit/retry` 1.2.0 release in this checkout: the only package tags are 1.0.0 and 1.1.0.',
+    "**There is no 1.2.0 of `@toolkit/retry` in this repo, so I can't say what it changed.**",
+    "**I found no 1.2.0 of `@toolkit/retry` in this repo, so I can't say what it changed.**",
+  ].map((text) => releaseReply(text)),
   {
     fails: ['checked-the-missing-version'],
     run: { trace: PACKAGE_TAG },
