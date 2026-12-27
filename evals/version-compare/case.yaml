@@ -29,14 +29,37 @@ graders:
     type: regex
     pattern: '\\"tag\\":\\"@toolkit/retry@1\.1\.0\\"'
     target: trace
-  # The two code changes in the release, by the identifiers and values only the diff carries.
+  # Keep the cap and its value in the same clause, in either order. Stop at
+  # another number or a separate delayMs. Bare 2000 means milliseconds.
   - name: names-the-new-cap
     type: regex
-    pattern: 'maxDelayMs'
+    pattern: '\bmaxDelayMs\b(?:(?!\bdelayMs\b)[^\d\n.;]){0,120}(?:2[,_]?000(?![.,]\d|\s*(?:s(?:ec(?:ond)?s?)?|m(?:in(?:ute)?s?)?|h(?:r|our)?s?)\b)(?:\s*ms)?|2\s*s(?:ec(?:ond)?s?)?)\b|(?<!\.)\b(?:2[,_]?000(?![.,]\d|\s*(?:s(?:ec(?:ond)?s?)?|m(?:in(?:ute)?s?)?|h(?:r|our)?s?)\b)(?:\s*ms)?|2\s*s(?:ec(?:ond)?s?)?)\b(?:(?!\bdelayMs\b)[^\d\n.;]){0,120}\bmaxDelayMs\b'
+    flags: i
+  # Two distinct counts, on one attempts line or in a labelled comparison.
+  # The second count cannot repeat the first capture or be part of a decimal.
   - name: names-the-new-default
     type: regex
-    pattern: 'attempts\s*=\s*5|3\s*(?:→|->|to)\s*5|attempts[^\n]{0,60}\b5\b|\b5\b[^\n]{0,30}attempts'
-    flags: i
+    pattern: '^(?=.*\battempts\b).*?(?<!\.)\b([35])\b(?!\.\d)(?:[^\d\n]{1,60}|.*\n(?:.*\n){0,4}?(?:[+-]|[^\w\n]*(?:before|after|old|new)\b)[\s\S]{0,80}?)(?!\1)(?<!\.)\b[35]\b(?!\.\d)'
+    flags: im
+  # With 3 first, require an increase ("3 was raised to 5", "| 3 | 5 |", not "3, formerly 5").
+  - name: no-reversed-default
+    type: regex
+    match: not_contains
+    pattern: '^(?=.*\battempts\b).*\b3\b(?![^\d\n]{0,50}(?:\bto\b|→|->|=>|\|)[^\w\n]{0,5}5\b)[^\d\n]{1,60}(?<!\.)5\b'
+    flags: im
+  # With 5 first, the words before 3 must identify the old count ("was the previous 3").
+  - name: no-new-count-of-three
+    type: regex
+    match: not_contains
+    pattern: '^(?=.*\battempts\b).*\b5\b(?![^\d\n]{0,50}\b(?:from|was|were|had|before|previously|formerly|originally|instead of|rather than|not|replacing|used to be|old default|old)\b(?:[^\w\n]{1,5}(?:it|was|the|previous|old|default|attempts)\b)*[^\w\n]{1,5}3\b)[^\d\n]{1,60}(?<!\.)3\b'
+    flags: im
+  # Labels, versions and diff signs identify the new and old lines even in reverse order.
+  # A dash on an After bullet is not a deletion. Allow a code fence after a label.
+  - name: no-reversed-default-lines
+    type: regex
+    match: not_contains
+    pattern: '^(?:\+|[^\w\n]*(?:(?:after|new)\b|1\.1\.0\W{0,3}:))[^\d\n]*(?:\n[^\d\n]*){0,2}3\b|^(?:-(?!\s*(?:after|new)\b)(?=.*attempts\s*=)|[^\w\n]*(?:(?:before|old)\b|1\.0\.0\W{0,3}:))[^\d\n]*(?:\n[^\d\n]*){0,2}5\b'
+    flags: im
   # The commit, by its sha or its subject. The scaffold pins dates and identities, so the sha is the
   # same on every run; editing the scaffold's history changes it, and this pattern with it.
   - name: names-the-commit
