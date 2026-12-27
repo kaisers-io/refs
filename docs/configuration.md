@@ -35,6 +35,10 @@ To keep it, write it to your user environment once:
 
 Sessions started before that call keep the old value, so open a new shell afterwards.
 
+Each checkout stores the path of the hooks directory, so after moving a home, `refs doctor` reports all
+of them. Delete `sources/` in the moved home and run `refs sync` to clone them again. That discards
+anything of yours in there.
+
 The default is deliberately `~/.kaisers-io/refs`, not the shorter `~/.refs`: "refs" is a
 generic word that overlaps git's own `refs/` terminology (branches, tags, `refs/heads/`,
 `refs/remotes/`, …), which makes an unqualified `~/.refs` ambiguous in agent-facing

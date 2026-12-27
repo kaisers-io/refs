@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **`refs doctor` no longer names a repair that does nothing after the refs home was moved.** Each
+  checkout stores the path of the hooks directory, so `hooks-guard` fails for all of them. It named
+  `refs init`, which does not touch checkouts, and the same failure came back. It now shows the path
+  each checkout stores and says how to have it cloned again. A checkout whose git configuration cannot
+  be read is reported as that.
+
 ## [0.21.0] - 2026-12-21
 
 ### Changed
