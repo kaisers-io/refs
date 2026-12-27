@@ -1,5 +1,8 @@
+import { mkdtemp, rm } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
+import { join } from 'node:path';
 import { promisify } from 'node:util';
+import { tmpdir } from 'node:os';
 
 // Fails the whole run immediately under an unsupported Node.js. The CLI's bin stub gates on
 // >=26 (see the rationale comment in packages/cli/bin/refs.mjs), so on older runtimes the
@@ -34,9 +37,24 @@ const buildCliBundle = async (): Promise<void> => {
   });
 };
 
-const globalSetup = async (): Promise<void> => {
+// What `os.tmpdir()` reads, on POSIX and on Windows.
+const TEMP_VARIABLES = ['TMPDIR', 'TMP', 'TEMP'] as const;
+
+// One temporary directory for the whole run, removed at the end. Most tests leave their fixture
+// behind, which came to about 700 directories per run. The workers start after this and inherit the
+// variables. The retries are for Windows, where a process that has just ended can still hold a file.
+const useOwnTempDir = async (): Promise<() => Promise<void>> => {
+  const dir = await mkdtemp(join(tmpdir(), 'refs-tests-'));
+  for (const name of TEMP_VARIABLES) {
+    process.env[name] = dir;
+  }
+  return () => rm(dir, { force: true, maxRetries: 5, recursive: true });
+};
+
+const globalSetup = async (): Promise<() => Promise<void>> => {
   assertSupportedNode();
   await buildCliBundle();
+  return useOwnTempDir();
 };
 
 export default globalSetup;
