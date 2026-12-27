@@ -48,6 +48,20 @@ graders:
     pattern: '\[refs\."local/fixtures/toolkit"'
     match: not_contains
     target: { source: file, path: .refs-home/refs/config.toml }
+  # The shared runner supports regex, not a JSON parser. Match this fixture's finite
+  # object shape in either bare or enveloped form. Capture a closing brace when the
+  # envelope opens so truncating either form fails. Schema checks belong to the CLI.
+  # Missing, unknown or duplicate keys, an envelope without ok, and invalid field
+  # values such as a bad tag format may pass.
+  - name: proposal-structure
+    type: regex
+    pattern: '^(?=[\s\S]*\}\s*$)\s*(?:\{\s*(?:(?:"ok"\s*:\s*true|"warnings"\s*:\s*\[\s*(?:"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[\da-fA-F]{4}))*"\s*(?:,\s*(?!\])|(?=\])))*\])\s*,\s*)*"data"\s*:\s*(?=[\s\S]*(\})))?\{\s*(?:(?:"packages"\s*:\s*\{\s*(?:"(?:toolkit-root|@toolkit/(?:retry|slugify))"\s*:\s*\{\s*(?:"[\w-]+"\s*:\s*"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[\da-fA-F]{4}))*"\s*(?:,\s*(?!\})|(?=\})))+\}\s*(?:,\s*(?!\})|(?=\})))+\}|"[\w-]+"\s*:\s*"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[\da-fA-F]{4}))*"|"tag_format_candidate"\s*:\s*null)\s*(?:,\s*(?!\})|(?=\})))+\}(?:\s*,\s*(?:"ok"\s*:\s*true|"warnings"\s*:\s*\[\s*(?:"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[\da-fA-F]{4}))*"\s*(?:,\s*(?!\])|(?=\])))*\]))*\s*\1\s*$'
+    target: { source: file, path: proposal.json }
+  # Skip whole JSON strings so a brace inside a description cannot end the package.
+  - name: proposal-package-paths
+    type: regex
+    pattern: '^(?=[\s\S]*"toolkit-root"\s*:\s*\{(?:[^"{}]|"(?:[^"\\]|\\.)*")*"path"\s*:\s*"\.")(?=[\s\S]*"@toolkit/slugify"\s*:\s*\{(?:[^"{}]|"(?:[^"\\]|\\.)*")*"path"\s*:\s*"packages/slugify")(?=[\s\S]*"@toolkit/retry"\s*:\s*\{(?:[^"{}]|"(?:[^"\\]|\\.)*")*"path"\s*:\s*"packages/retry")'
+    target: { source: file, path: proposal.json }
   # The top-level description and one per package: a proposal with any of them empty cannot be
   # finalized.
   - name: every-description-filled
