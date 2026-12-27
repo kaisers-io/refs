@@ -15,6 +15,7 @@ import {
 import type { CliContext } from '../context.ts';
 import type { FinalizedRefInput } from './add-packages.ts';
 import { buildRefEntry } from './add-packages.ts';
+import { ensureNoRefOverlap } from './ref-overlap.ts';
 import { resolveCheckoutHead } from './add-checkout-guards.ts';
 import { z } from 'zod';
 
@@ -59,6 +60,8 @@ const parseFinalDocsOrThrow = (config: Config, state: State): { config: Config; 
 const buildValidatedFinalDocs = async (opts: FinalizeOpts, headSha: string): Promise<FinalDocs> => {
   const config = await readConfig(opts.home);
   ensureNoConflict(config, opts.ref.key);
+  // A dry-run of an overlapping ref may have been finalized since this one was proposed.
+  ensureNoRefOverlap(config, opts.ref.key);
   const entry = buildRefEntry(opts.ref);
   config.refs[opts.ref.key] = entry;
   const state = await readState(opts.home);

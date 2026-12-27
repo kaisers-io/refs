@@ -571,6 +571,16 @@ Each check's `status` is `ok`, `warn`, or `fail`. As with `sync` (see
 reports `fail`
 — but the process exits `1` in that case.
 
+### The `orphans` check
+
+Reports what lies under `sources/` and should not: a checkout no configured ref names, with the
+command that deletes it, and two configured refs where one checkout lies inside the other. `refs add`
+refuses such a pair, so the second finding is about homes an earlier version wrote. Both commands it
+prints separate the two refs; removing the outer one keeps the inner checkout.
+
+When an orphan holds the checkout of a configured ref, no command to delete it is printed, because it
+would delete that checkout too.
+
 ### The `git-exec-surfaces` check
 
 Reports what in the git configuration refs' own git invocations inherit can make git run a command
@@ -764,6 +774,9 @@ Removes a configured ref: **both** its config/state entry and its checkout direc
 there is no partial-removal option. The checkout is deleted first (containment-checked
 against `sources/`), then the config/state entry is dropped; if the checkout was already
 missing, that's reported as a warning, not an error, and removal still proceeds.
+
+If another configured ref's checkout lies inside this one (see [the `orphans`
+check](#the-orphans-check)), that checkout and the directories leading to it are kept.
 
 ```bash
 refs remove zod --json

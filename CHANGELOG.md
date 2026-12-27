@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Removing a ref no longer deletes another ref's checkout.** When one repository path is a
+  segment prefix of another, such as `platform/build` and `platform/build/soong` on
+  android.googlesource.com, the second checkout lies inside the first, and `refs remove` on the
+  outer ref deleted both. It now keeps the checkouts of other configured refs. `refs add` refuses
+  to create such a pair, in either order, with a `conflict` naming the ref it overlaps, and
+  `refs doctor` reports a pair an earlier version let in, as well as an orphaned checkout inside
+  another one.
+
 ## [0.21.0] - 2026-12-21
 
 ### Changed
