@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to create such a pair, in either order, with a `conflict` naming the ref it overlaps, and
   `refs doctor` reports a pair an earlier version let in, as well as an orphaned checkout inside
   another one.
+- **A ref removed while `refs sync` is running stays removed.** Sync could clone it again and write
+  its state entry back, leaving an orphaned checkout after both commands had reported success. Sync
+  now looks the ref up again before it touches the checkout and reports it as `failed`, naming the
+  removal, and `refs remove` keeps the ref locked until its entry is gone, so that a sync cannot
+  start in between.
 
 ## [0.21.0] - 2026-12-21
 

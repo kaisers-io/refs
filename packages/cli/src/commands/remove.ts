@@ -226,22 +226,23 @@ const dropRefEntries = async (home: RefsHome, key: RefKey): Promise<void> => {
 const innerCheckouts = (home: RefsHome, config: Config, key: RefKey): string[] =>
   refsInside(config, key).map((inner) => checkoutPath(home, inner));
 
-// Accepted cross-command race: a `refs sync` that resolved its targets from config BEFORE this
-// removal can acquire the ref lock right after the checkout deletion below, re-clone from its
-// stale context, and write state for a ref no longer in config. Worst case is an orphaned
-// checkout plus a stale state entry — no data loss, no containment escape; `refs doctor`'s orphan
-// check reports the leftover and state is self-healing by design. Full cross-command
-// transactionality was deliberately not a design goal for this local single-user tool.
+// The entry is dropped before the ref lock is released, so whoever waits for that lock next finds
+// the ref either whole or gone, unless the removal failed and said so. `refs sync` relies on it: it
+// looks the ref up again once it holds the lock (`sync-checkout.ts`), and a gap here would let it
+// clone a ref that is being removed. Ref lock first, home lock inside it, is the only nesting in
+// the CLI: nothing takes a ref lock while holding the home lock, so the two cannot wait for each
+// other.
 const runRemove = async (ctx: CliContext, query: string): Promise<RemoveResult> => {
   const home = resolveHome(ctx.env);
   const config = await readConfig(home);
   const key = matchRefKey(config, query);
   const dest = checkoutPath(home, key);
 
-  const { removedCheckout, warning } = await withLock(home, refLockName(key), () =>
-    removeCheckout(home, dest, innerCheckouts(home, config, key)),
-  );
-  await withLock(home, 'home', () => dropRefEntries(home, key));
+  const { removedCheckout, warning } = await withLock(home, refLockName(key), async () => {
+    const removal = await removeCheckout(home, dest, innerCheckouts(home, config, key));
+    await withLock(home, 'home', () => dropRefEntries(home, key));
+    return removal;
+  });
 
   return { data: { key, removed_checkout: removedCheckout }, warnings: warningsFor(warning) };
 };
