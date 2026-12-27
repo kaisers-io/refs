@@ -60,22 +60,6 @@ jobs:
         # The tarball ships packages/cli/CHANGELOG.md so npm users can see changes without
         # leaving the package page; this fails the release when a bump edits only the root copy.
         run: cmp CHANGELOG.md packages/cli/CHANGELOG.md
-      - name: Guard — CHANGELOG.md has a heading for the released version
-        # `cmp` above proves the two copies match, not that either describes this release. Since the
-        # version bump moved into the feature branch (87c10d0), the entry can still sit under
-        # `## [Unreleased]` at tag time — and that publishes cleanly, leaving a 0.6.0 tarball whose
-        # packaged changelog (the one npm shows on the package page) shows 0.5.1
-        # as the newest release. Checked on the root copy alone because `cmp` already tied them.
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          VERSION="${TAG#v}"
-          if ! grep -qF "## [$VERSION] - " CHANGELOG.md; then
-            echo "::error::CHANGELOG.md has no '## [$VERSION] - <date>' heading — the entry for this release is probably still under '## [Unreleased]'" >&2
-            exit 1
-          fi
-          echo "CHANGELOG.md has a heading for $VERSION"
       - name: Guard — this version is newer than the one npm serves as latest
         # npm 11 already refuses to publish a version below the current stable `latest` on the
         # implicit tag, so this is a stricter restatement of that rather than the only thing
@@ -150,10 +134,27 @@ jobs:
         # Which three files carry the version, why they must agree, and why one run reports every
         # disagreement: see the header of scripts/versions.mjs, which replaced the two inline guards
         # that used to live here. `--check` also runs on every PR (ci.yml), so by tag time this is a
-        # re-assertion rather than a first look. Placed after the origin/main containment guard and
-        # before `pnpm install`: it needs no dependencies, and running repo-controlled code only
-        # once the commit is known to be reachable from main keeps that exposure as late as it can be.
+        # re-assertion rather than a first look. Placed, like the next guard, after the origin/main
+        # containment guard and before `pnpm install`: neither needs dependencies, and running
+        # repo-controlled code only once the commit is known to be reachable from main keeps that
+        # exposure as late as it can be.
         run: node scripts/versions.mjs --check
+      - name: Guard — CHANGELOG.md has a section for the released version
+        # The `cmp` guard proves the two copies match, not that either describes this release. Since the
+        # version bump moved into the feature branch (87c10d0), the entry can still sit under
+        # `## [Unreleased]` at tag time — and that publishes cleanly, leaving a 0.6.0 tarball whose
+        # packaged changelog (the one npm shows on the package page) shows 0.5.1
+        # as the newest release. Checked on the root copy alone because `cmp` already tied them.
+        #
+        # The section has to say something, too: `announce` publishes it as the release notes, and by
+        # then the package is on npm. Same script there, so the two cannot disagree.
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          node scripts/changelog-section.mjs "$VERSION" > /dev/null
+          echo "CHANGELOG.md has release notes for $VERSION"
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm check
       - run: pnpm build
@@ -411,7 +412,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - name: Extract this version's changelog section as the release notes
-        # `verify` already proved the heading exists, so a missing section here means the two jobs
+        # `verify` already ran this script, so a missing or empty section here means the two jobs
         # disagree about the tag — worth failing on rather than publishing an empty release body.
         #
         # `TAG` goes through env, never spliced into the script: once the repository is public,
@@ -421,18 +422,7 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="${TAG#v}"
-          awk -v heading="## [$VERSION] - " '
-            index($0, heading) == 1 { capturing = 1; next }
-            capturing && /^## \[/ { exit }
-            capturing { print }
-          ' CHANGELOG.md > release-notes.md
-          # Not `test -s`: a heading followed straight by the next one captures the blank line
-          # between them, which is a nonempty file and an empty release. `verify` proves the heading
-          # exists, not that anything was written under it.
-          if ! grep -q '[^[:space:]]' release-notes.md; then
-            echo "::error::the changelog section for $VERSION is empty — nothing to put in the release" >&2
-            exit 1
-          fi
+          node scripts/changelog-section.mjs "$VERSION" > release-notes.md
           echo "release notes: $(wc -l < release-notes.md) lines"
       - name: Decide whether this release becomes Latest
         id: latest
