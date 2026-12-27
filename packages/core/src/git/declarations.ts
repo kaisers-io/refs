@@ -115,7 +115,7 @@ const pnpmPatternsAt = async (runner: Runner, opts: RangeOpts, rev: string): Pro
   }
   const { contents } = read;
   const patterns = collectPnpmPatterns(contents.split('\n'));
-  // A `packages:` key this parser cannot read — flow style, most often — is not a declaration of
+  // A `packages:` key this parser cannot read is not a declaration of
   // nothing. Reading it as empty makes any later narrowing invisible: the old declaration compares
   // as a subset of everything, so a member that left the scan looks like it was never there.
   return declaresUnreadably(contents, patterns) ? [UNREADABLE] : patterns;

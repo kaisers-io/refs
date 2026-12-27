@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Read simple inline pnpm workspace lists during scans and when comparing Git revisions.
 - **`refs resolve --project` now resolves a symlinked project directory to its real path before
   looking up `node_modules`.** Node walks from the module's physical path by default, so walking from
   the lexical symlink path could report a different installed version than the one Node loads.
