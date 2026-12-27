@@ -139,10 +139,15 @@ jobs:
       # failure paths. These do: node's built-in runner (not vitest — that would need an install,
       # and it only collects packages/*) over throwaway fixture trees, never the real five files.
       - run: node --test scripts/versions.test.mjs
+      # The smoke script the `smoke` jobs and the release run, against a stand-in `refs`: it has to
+      # fail when a command does.
+      - run: node --test scripts/smoke-cli.test.mjs
       # The Codex eval runner's grader adapter and the repair graders' negative controls, which need
       # no install either. The eval suite itself never runs in CI: it needs a personal login, and
       # every run costs money.
       - run: node --test scripts/skill-evals/graders.test.mjs scripts/skill-evals/repair-graders.test.mjs
+      # The script release.yml takes the release notes from, and stops at when there are none.
+      - run: node --test scripts/changelog-section.test.mjs
   # Static audit of this repository's GitHub Actions setup (workflows and dependabot.yml) with
   # zizmor at its default `regular` persona: https://docs.zizmor.sh/audits/. Any finding fails the
   # job (exit codes 11-14); `--format github` turns each one into an annotation on the diff. A
@@ -169,7 +174,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - run: pipx run --spec zizmor==1.32.0 zizmor --strict-collection --format github .
+      - run: pipx run --spec zizmor==1.33.1 zizmor --strict-collection --format github .
         env:
           GH_TOKEN: ${{ github.token }}
   bundle-determinism:
@@ -242,6 +247,10 @@ jobs:
           $fixUrl = node -e "console.log(require('node:url').pathToFileURL(process.argv[1]).href)" $fix
           refs add $fixUrl --description "smoke fixture" --json
           if (-not (refs list --json | Select-String -Quiet '"ok":true')) { exit 1 }
-          refs sync --json
+          # A failed reference is reported in its `status`; the envelope is `ok` either way.
+          # `Tee-Object` rather than an assignment: a failed sync exits 1 and ends the step right there,
+          # and an assigned result would never reach the log.
+          refs sync --json | Tee-Object -Variable synced
+          if (($synced | ConvertFrom-Json).data.results[0].status -ne 'fresh') { exit 1 }
           $key = refs list --json | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>console.log(JSON.parse(d).data[0].key))"
           refs remove $key --json

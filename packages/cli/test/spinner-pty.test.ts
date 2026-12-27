@@ -20,7 +20,8 @@ const CLEAR_LINE = '\r\u001B[K';
 const BRAILLE = /[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]/u;
 const ESCAPE = '\u001B';
 const SIGINT_EXIT = -2;
-const SLOW_STEP_SECONDS = 0.5;
+// Allow twice the 100 ms first-frame delay, including in the negative controls.
+const SLOW_STEP_SECONDS = 0.2;
 const HANGING_SECONDS = 30;
 const INTERRUPT_AFTER_MS = 2500;
 

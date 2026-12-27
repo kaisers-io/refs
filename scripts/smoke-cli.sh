@@ -36,6 +36,18 @@ expect() {
   ' "$1" "$2" "$3"
 }
 
+# envelope <args...>: runs `refs <args...> --json` and leaves its output in ENVELOPE. Fails when refs
+# exits nonzero. An assignment on its own, because `expect ... "$(refs ...)"` would drop the status.
+ENVELOPE=''
+envelope() {
+  local status=0
+  ENVELOPE="$(refs "$@" --json)" || status=$?
+  if [ "$status" != 0 ]; then
+    echo "smoke FAILED: refs $1 exited $status: $ENVELOPE" >&2
+    exit 1
+  fi
+}
+
 REFS_HOME="$(native "$SCRATCH/home")"
 export REFS_HOME
 export REFS_ALLOW_FILE_URLS=1
@@ -47,8 +59,10 @@ if [ "$VERSION" != "$EXPECTED" ]; then
 fi
 echo "ok: refs --version is $VERSION"
 
-expect 'init' "$(refs init --json)" 'o.ok && o.data.config === "seeded"'
-expect 'doctor reports node ok' "$(refs doctor --json)" \
+envelope init
+expect 'init' "$ENVELOPE" 'o.ok && o.data.config === "seeded"'
+envelope doctor
+expect 'doctor reports node ok' "$ENVELOPE" \
   'o.data.checks.some((check) => check.name === "node" && check.status === "ok")'
 
 FIXTURE="$SCRATCH/fixture"
@@ -58,24 +72,29 @@ git -C "$FIXTURE" tag v1.0.0
 URL="$(node -e 'console.log(require("node:url").pathToFileURL(process.argv[1]).href)' "$(native "$FIXTURE")")"
 export URL
 
-ADDED="$(refs add "$URL" --description 'smoke fixture' --json)"
-expect 'add' "$ADDED" 'o.ok && typeof o.data.key === "string" && o.data.entry.url === process.env.URL'
-KEY="$(node -e 'console.log(JSON.parse(process.argv[1]).data.key)' "$ADDED")"
+envelope add "$URL" --description 'smoke fixture'
+expect 'add' "$ENVELOPE" 'o.ok && typeof o.data.key === "string" && o.data.entry.url === process.env.URL'
+KEY="$(node -e 'console.log(JSON.parse(process.argv[1]).data.key)' "$ENVELOPE")"
 export KEY
 
-expect 'list shows the reference' "$(refs list --json)" \
+envelope list
+expect 'list shows the reference' "$ENVELOPE" \
   'o.ok && o.data.length === 1 && o.data[0].key === process.env.KEY'
-expect 'sync' "$(refs sync --json)" \
-  'o.ok && o.data.results.length === 1 && o.data.results[0].key === process.env.KEY'
-RESOLVED="$(refs resolve "$KEY" --json)"
-expect 'resolve' "$RESOLVED" \
+# The envelope is `ok` even when a reference failed; that is in the item's `status`.
+envelope sync
+expect 'sync' "$ENVELOPE" \
+  'o.ok && o.data.results.length === 1 && o.data.results[0].key === process.env.KEY && o.data.results[0].status === "fresh"'
+envelope resolve "$KEY"
+expect 'resolve' "$ENVELOPE" \
   'o.ok && o.data.key === process.env.KEY && o.data.checkout.status === "managed"'
-CHECKOUT="$(node -e 'console.log(JSON.parse(process.argv[1]).data.local_path)' "$RESOLVED")"
+CHECKOUT="$(node -e 'console.log(JSON.parse(process.argv[1]).data.local_path)' "$ENVELOPE")"
 export CHECKOUT
 expect 'the checkout exists' '{}' 'require("node:fs").existsSync(process.env.CHECKOUT)'
 
-expect 'remove' "$(refs remove "$KEY" --json)" 'o.ok && o.data.key === process.env.KEY'
-expect 'list is empty after remove' "$(refs list --json)" 'o.ok && o.data.length === 0'
+envelope remove "$KEY"
+expect 'remove' "$ENVELOPE" 'o.ok && o.data.key === process.env.KEY'
+envelope list
+expect 'list is empty after remove' "$ENVELOPE" 'o.ok && o.data.length === 0'
 expect 'the checkout is gone' '{}' '!require("node:fs").existsSync(process.env.CHECKOUT)'
 # Exit 4 is refs' "not found"; anything else, success included, is a failure here.
 STATUS=0
