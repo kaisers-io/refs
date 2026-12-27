@@ -1,4 +1,4 @@
-import type { RefKey, RefState, RefsHome } from '@kaisers-io/refs-core';
+import type { Config, RefEntry, RefKey, RefState, RefsHome } from '@kaisers-io/refs-core';
 import { readConfig, readState, withLock, writeConfig, writeState } from '@kaisers-io/refs-core';
 import type { RefSyncOutcome } from './sync-checkout.ts';
 
@@ -22,24 +22,28 @@ const buildSyncedState = (previous: RefState | undefined, outcome: RefSyncOutcom
   return next;
 };
 
-/** Persists a detected branch rename onto the configured ref's `default_branch` — a no-op if the
- * ref has meanwhile been removed from config (defensive only; `sync`'s targets are always read
- * from config moments earlier). */
-const renameDefaultBranch = async (home: RefsHome, key: RefKey, branch: string): Promise<void> => {
-  const config = await readConfig(home);
-  const entry = config.refs[key];
-  if (entry === undefined) {
-    return;
-  }
-  config.refs[key] = { ...entry, default_branch: branch };
-  await writeConfig(home, config);
-};
+/** Runs `write` under the home lock, unless the ref has been removed since the sync released its ref
+ * lock: its state entry is gone with it, and writing one back would leave state for a ref that no
+ * longer exists. */
+const whileConfigured = (
+  home: RefsHome,
+  key: RefKey,
+  write: (config: Config, entry: RefEntry) => Promise<void>,
+): Promise<void> =>
+  withLock(home, 'home', async () => {
+    const config = await readConfig(home);
+    const entry = config.refs[key];
+    if (entry !== undefined) {
+      await write(config, entry);
+    }
+  });
 
 /** Persists a successful sync's config/state effects under one short home-lock acquisition. */
 const applySyncSuccess = (home: RefsHome, key: RefKey, outcome: RefSyncOutcome): Promise<void> =>
-  withLock(home, 'home', async () => {
+  whileConfigured(home, key, async (config, entry) => {
     if (outcome.branchRenamedTo !== undefined) {
-      await renameDefaultBranch(home, key, outcome.branchRenamedTo);
+      config.refs[key] = { ...entry, default_branch: outcome.branchRenamedTo };
+      await writeConfig(home, config);
     }
     const state = await readState(home);
     state.refs[key] = buildSyncedState(state.refs[key], outcome);
@@ -83,7 +87,7 @@ const boundedFailure = (message: string): string => {
  * carries the full text, so nothing is lost from the run that produced it. */
 const recordFailure = async (home: RefsHome, key: RefKey, message: string): Promise<void> => {
   try {
-    await withLock(home, 'home', async () => {
+    await whileConfigured(home, key, async () => {
       const state = await readState(home);
       state.refs[key] = { ...state.refs[key], last_error: boundedFailure(message) };
       await writeState(home, state);

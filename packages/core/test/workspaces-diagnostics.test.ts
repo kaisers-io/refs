@@ -4,6 +4,7 @@ import { detectWorkspacePackages, detectWorkspacePackagesDetailed } from '../src
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { scanIsReliable } from '../src/workspaces-patterns.ts';
+import { writeFile } from 'node:fs/promises';
 
 // Diagnostics exist so a consumer can tell "nothing found because nothing is there" from
 // "nothing found because something failed". Every case below produces the same empty or partial
@@ -87,17 +88,34 @@ describe('unreadable workspace declarations', () => {
 });
 
 describe('a declaration this reader cannot parse', () => {
-  it('reports workspace_declaration_unparsed for YAML flow style', async () => {
+  it('matches block declarations for mixed inline strings and a trailing comment', async () => {
+    expect.hasAssertions();
+    const repo = freshRepo();
+    addPackage(repo, 'pkg-a', { name: '@m/a' });
+    addPackage(repo, 'pkg-b', { name: '@m/b' });
+    const file = join(repo, 'pnpm-workspace.yaml');
+    await writeFile(file, "packages:\n  - pkg-a\n  - pkg-b\n  - '!pkg-b'\n");
+    const block = await detectWorkspacePackagesDetailed(repo);
+    expect(block.packages).toContainEqual(expect.objectContaining({ name: '@m/a' }));
+    await writeFile(file, 'packages: [pkg-a, "pkg-b", \'!pkg-b\',] # comment\n');
+    await expect(detectWorkspacePackagesDetailed(repo)).resolves.toStrictEqual(block);
+  });
+
+  it.each([
+    '["pkg-a", [nested]]',
+    '[pkg-a, {a: b}]',
+    '[pkg-a, *alias]',
+    '[pkg-a, "unfinished]',
+    '[pkg-a] trailing',
+    '[pkg-a,\n  pkg-b]',
+  ])('rejects the whole inline list %s', async (value) => {
     expect.hasAssertions();
     const repo = freshRepo();
     writeJson(join(repo, 'package.json'), { name: 'mono' });
     addPackage(repo, 'pkg-a', { name: '@m/a' });
-    // Valid YAML that the line parser cannot see. Without a diagnostic this repo would be
-    // indistinguishable from one declaring no workspaces at all — and would then look like a
-    // complete, trustworthy scan while silently omitting every package it declares.
-    // eslint-disable-next-line node/no-sync -- test fixture setup, sync is fine
-    writeFileSync(join(repo, 'pnpm-workspace.yaml'), 'packages: ["pkg-a"]\n');
+    await writeFile(join(repo, 'pnpm-workspace.yaml'), `packages: ${value}`);
     const scan = await detectWorkspacePackagesDetailed(repo);
+    expect(scan.packages.map((pkg) => pkg.name)).not.toContain('@m/a');
     expect(scan.diagnostics).toContainEqual({
       file: 'pnpm-workspace.yaml',
       kind: 'workspace_declaration_unparsed',

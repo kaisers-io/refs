@@ -194,17 +194,6 @@ const classifyWorkspacePattern = (pattern: string): WorkspacePatternPlan => {
       };
 };
 
-/** Whether an already-classified inclusive pattern selects `path` — decided from the plan alone,
- * with no filesystem access, so an exclusion can be tested against later patterns before anything
- * is probed. */
-/** Whether an already-classified pattern selects `path`.
- *
- * The plan carries the ORIGINAL pattern so matching stays minimatch's job; classification only
- * decides whether this scanner is willing to expand that shape at all, which is a question about
- * walking cost rather than about matching. */
-const planMatchesPath = (plan: WorkspacePatternPlan, path: string): boolean =>
-  plan.kind === 'ignore' ? false : matchesPattern(path, plan.pattern);
-
 export {
   CURRENT_DIR_SEGMENT,
   PARENT_DIR_SEGMENT,
@@ -214,6 +203,5 @@ export {
   matchesPattern,
   negatedBody,
   normalizeSeparators,
-  planMatchesPath,
 };
 export type { RecursivePlan, WildcardPlan, WorkspacePatternPlan };

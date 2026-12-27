@@ -167,17 +167,14 @@ With `REFS_ALLOW_FILE_URLS=1`, malformed percent encoding in a file URL path dur
 
 `--description <text>` is a one-shot convenience that runs both phases in one process,
 using `<text>` as the **top-level** ref description and skipping proposal review — for
-when you already know what you want. It only works when every DETECTED package (if any)
-already carries its own **non-empty** description from its manifest (an empty
-`"description": ""` — the `npm init -y` scaffold — counts as missing): `<text>` is never
-used as a per-package fallback. If one or more detected packages lack a description —
-including a single-package repo whose lone package has none — the one-shot fails with a
-validation error naming every affected package; run the two-phase flow instead, filling
-in each package's description in the proposal file before finalizing. A source with no
-detected packages (a plain, non-workspace repo) is unaffected — there's nothing to check.
-Note that an `npm:<pkg>` source without detected workspace packages can effectively never
-use the one-shot: its single seeded package entry is derived from the npm resolution
-alone and never carries a description, so such sources always need the two-phase flow.
+when you already know what you want. It has one description, about the repository, so it
+cannot describe a package: it works for a source with no detected packages, or whose only
+detected package is the repository root at `.`, which the text describes too. For anything
+else the one-shot fails (exit `3`), whether or not the packages' manifests carry
+descriptions, and prints the two-phase commands to run together with every package to
+describe. It registers no ref; the checkout it cloned stays, recorded as a pending add, and
+those commands reuse it. An `npm:<pkg>` source usually needs the two-phase flow, because its
+proposal registers that package; the exception is a package detected as the repository root.
 
 ### Examples
 
@@ -253,8 +250,8 @@ full `--json` envelope wrapping it (`{ok, data, warnings}`) — the exact stdout
 envelope first.
 
 Exit codes: `2` (neither/more than one of `--dry-run`/`--proposal`/`--description` given,
-or `<source>` missing), `3` (invalid proposal JSON/shape, or — `--description` only — one
-or more detected packages lack a description), `4` (finalizing
+or `<source>` missing), `3` (invalid proposal JSON/shape, or — `--description` only — the
+source has packages it cannot describe), `4` (finalizing
 a source whose checkout is missing), `5` (the ref is already configured).
 
 ---
@@ -293,7 +290,8 @@ and reports `use --package <name> --decline or --undecline with --path <path>`.
 
 Editing `url` re-canonicalizes the value and rejects it if it would derive a _different_
 ref key (use `refs remove` + `refs add` to re-key a ref); if a checkout already exists, its
-`origin` remote is rewritten to match.
+`origin` remote is rewritten to match. A checkout refs did not create is refused with `conflict`,
+and neither it nor the config is changed.
 
 `--create` is a distinct mode, not an upsert: an ordinary field edit naming a package that is
 not registered still fails with `not_found`, so a typo in `--package` can never turn into a new
@@ -513,8 +511,8 @@ refs doctor
 ```
 
 Runs the environment/integrity checks, always in this order: `git`, `git-exec-surfaces`, `node`, `config`,
-`hooks-guard`, `dirty-checkouts`, `config-drift`, `orphans`, `locks`, `skill`, `cli-update`, `ssh-auth` (the last one only runs
-when a configured ref uses an `ssh` transport URL). Every check runs to completion
+`home-modes`, `hooks-guard`, `dirty-checkouts`, `config-drift`, `orphans`, `locks`, `skill`, `cli-update`, `ssh-auth`
+(the last one only runs when a configured ref uses an `ssh` transport URL). Every check runs to completion
 regardless of earlier failures.
 
 ```bash
@@ -527,11 +525,21 @@ refs doctor --json
   "data": {
     "checks": [
       { "name": "git", "status": "ok", "detail": "git version 2.50.1 (Apple Git-155)" },
+      {
+        "name": "git-exec-surfaces",
+        "status": "ok",
+        "detail": "no configured hook, filter or fsmonitor command that refs leaves enabled"
+      },
       { "name": "node", "status": "ok", "detail": "v26.15.1" },
       {
         "name": "config",
         "status": "ok",
         "detail": "config is present and matches the current schema"
+      },
+      {
+        "name": "home-modes",
+        "status": "ok",
+        "detail": "no group or other permission bits on anything refs owns"
       },
       {
         "name": "hooks-guard",
@@ -545,6 +553,7 @@ refs doctor --json
         "detail": "every configured package path resolves in 2 checkout(s)"
       },
       { "name": "orphans", "status": "ok", "detail": "no orphaned checkouts under sources/" },
+      { "name": "locks", "status": "ok", "detail": "no locks held" },
       {
         "name": "skill",
         "status": "warn",
@@ -574,6 +583,16 @@ Each check's `status` is `ok`, `warn`, or `fail`. As with `sync` (see
 reports `fail`
 — but the process exits `1` in that case.
 
+### The `orphans` check
+
+Reports what lies under `sources/` and should not: a checkout no configured ref names, with the
+command that deletes it, and two configured refs where one checkout lies inside the other. `refs add`
+refuses such a pair, so the second finding is about homes an earlier version wrote. Both commands it
+prints separate the two refs; removing the outer one keeps the inner checkout.
+
+When an orphan holds the checkout of a configured ref, no command to delete it is printed, because it
+would delete that checkout too.
+
 ### The `git-exec-surfaces` check
 
 Reports what in the git configuration refs' own git invocations inherit can make git run a command
@@ -594,6 +613,14 @@ It reports presence, not safety, and reads the configuration from the refs home,
 `includeIf "gitdir:…"` section that applies only inside a checkout is not in its listing. `refs add`
 gives the same finding as a `warnings` entry beginning `git-exec-surfaces:`, read before it clones —
 a warning, not protection.
+
+### The `home-modes` check
+
+Reports whether anyone but the owner has permissions on the refs home, `sources/`, `locks/`, `hooks/`,
+`config.toml` or `state.json`. `hooks/` matters most: git runs what is in it during `refs sync`. A
+`warn` names each path with the mode it has and the one it should have, and `refs init` when that
+repairs it. A symlinked directory has to be fixed where it points. On Windows the check reports `ok` and that it does
+not apply.
 
 ### The `locks` check
 
@@ -760,6 +787,9 @@ there is no partial-removal option. The checkout is deleted first (containment-c
 against `sources/`), then the config/state entry is dropped; if the checkout was already
 missing, that's reported as a warning, not an error, and removal still proceeds.
 
+If another configured ref's checkout lies inside this one (see [the `orphans`
+check](#the-orphans-check)), that checkout and the directories leading to it are kept.
+
 ```bash
 refs remove zod --json
 ```
@@ -854,9 +884,10 @@ straight out of `.git/config`; `resolve` spawns no subprocess.
 | `found` | `version` plus the manifest's own `name` and `package_json`. The name differs from the query when the installed slot is itself an alias (`node_modules/x` whose manifest says `y`). An alias declared the other way round — `"my-zod": "npm:zod@3"`, where the slot is `node_modules/my-zod` — is **not** discovered, since nothing reads the project's own manifest; such a query reports `not_materialized`. |
 | `not_materialized` | Nothing installed under that name anywhere up the tree. |
 | `unsupported_layout` | Yarn Plug'n'Play (`reason: "yarn_pnp"`). `.pnp.cjs` is detected, never loaded: reading a version out of it would mean executing project code. |
-| `unverifiable` | An installation slot exists but its manifest is unusable (`manifest_unreadable`, `manifest_has_no_version`), the slot itself could not be inspected (`slot_unreadable`), or the package name cannot safely become a path (`unsupported_package_name`). |
+| `unverifiable` | An installation slot exists but its manifest is unusable (`manifest_unreadable`, `manifest_has_no_version`), the slot itself could not be inspected (`slot_unreadable`), the project directory's real path could not be resolved (`project_unreadable`), or the package name cannot safely become a path (`unsupported_package_name`). |
 
-The walk stops at the first `node_modules/<name>` that **exists**, not the first readable manifest:
+The walk starts at the project directory's real path, as Node's does. It stops at the first
+`node_modules/<name>` that **exists**, not the first readable manifest:
 falling through to an ancestor would report a shadowed installation Node would not have loaded.
 There is deliberately no lockfile fallback — a lockfile says what should be installed,
 `node_modules` says what is, and the second is the question being asked.
@@ -927,6 +958,10 @@ declaration in a YAML form the reader cannot parse. Any of those turns both answ
 `unverifiable` instead, because a second package of the same name could be sitting in the part
 that was not inspected.
 
+For pnpm, the scanner reads block lists and simple single-line lists such as
+`packages: [packages/*, "tools/*"]`. An unsupported inline list produces
+`workspace_declaration_unparsed` for the whole list.
+
 The scan also only covers what the repo's **workspace declaration** points at. A package
 registered by `refs add`'s npm fallback — at `path: "."`, or at the packument's `directory` —
 is outside that coverage: workspace detection can never see it. If such a package moves,
@@ -956,8 +991,10 @@ refs show <ref> [--packages] [--tags]
 ```
 
 Shows a configured ref's entry, current state, resolved local checkout path, and package
-count, plus up to 5 recent tags (only when the checkout exists and is readable — always in
-human output, and in `--json` only under `--tags`).
+count, plus the first 5 tags as `git tag --sort=-version:refname` orders them (only when the
+checkout exists and is readable — always in human output, and in `--json` only under `--tags`). In a
+repository that tags per package they can all belong to one package, and the newest tag may not be
+among them.
 
 ```bash
 refs show zod
@@ -1078,7 +1115,8 @@ was reset back to clean), or `failed` (with an `error` message instead of a clea
 status). A ref skipped entirely by `--stale-only` (within its `sync_ttl` and with an
 existing checkout) produces no result item at all — it's filtered out before syncing, not
 reported as `fresh`. A branch-rename or partial-clone-fallback surfaces as a `warning`
-string on that item, not a failure. Up to 4 refs sync concurrently; set
+string on that item, not a failure. A ref that `refs remove` took away before the sync got
+to it is reported as `failed`. Up to 4 refs sync concurrently; set
 `REFS_SYNC_CONCURRENCY` to change that (see
 [`docs/configuration.md`](configuration.md#other-environment-variables)).
 

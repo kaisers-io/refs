@@ -38,7 +38,7 @@ const write = (dir: string, relative: string, contents: unknown): void => {
 
 const commitAll = (dir: string, message: string): string => {
   git(dir, 'add', '-A');
-  git(dir, 'commit', '-qm', message);
+  git(dir, 'commit', '--no-gpg-sign', '-qm', message);
   // eslint-disable-next-line node/no-sync -- test fixture setup, sync is fine
   return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim();
 };
