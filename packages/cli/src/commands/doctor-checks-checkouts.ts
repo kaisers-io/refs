@@ -109,10 +109,12 @@ const checkoutHooksPathOk = async (
 const unexpectedHooksClause = (hooksDir: string, unexpected: readonly string[]): string => {
   const names = unexpected.map((name) => `hooks/${name}`).join(', ');
   const removal = rmCommand(unexpected.map((name) => join(hooksDir, name)));
+  const advice =
+    removal === undefined ? 'remove the unexpected entries manually' : `remove: ${removal}`;
   return (
     `${names}: not installed by refs — this is the directory git resolves hook names against ` +
     `for every managed checkout, so nothing whose provenance refs cannot account for belongs ` +
-    `in it; remove: ${removal}`
+    `in it; ${advice}`
   );
 };
 

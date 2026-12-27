@@ -12,12 +12,14 @@ import {
   writeState,
 } from '@kaisers-io/refs-core';
 import { cliOptsOf, emit, warningsFor, wrapAction } from '../output.ts';
+import { keptPathsIn, removeAround } from './remove-around.ts';
 import { lstat, readdir, rm, rmdir } from 'node:fs/promises';
 import type { CliContext } from '../context.ts';
 import type { RefsCommand } from './registry.ts';
 import { dirname } from 'node:path';
 import { matchRefKey } from './list.ts';
 import { refLockName } from './add-source.ts';
+import { refsInside } from './ref-overlap.ts';
 
 // `refs remove <ref>` — the CLI's only destructive command: it always removes BOTH the ref's
 // config/state entry AND its checkout directory (deliberately all-or-nothing — there is no flag
@@ -183,13 +185,19 @@ type CheckoutRemoval = {
  * entry — deliberately: that failure surfaces loudly, `refs list` still shows the ref, and a re-run
  * of `refs remove` is a safe, idempotent way to finish the job (`checkoutExists` sees nothing left
  * to remove and `dropRefEntries` clears the now-stale entry). */
-const removeCheckout = async (home: RefsHome, dest: string): Promise<CheckoutRemoval> => {
+const removeCheckout = async (
+  home: RefsHome,
+  dest: string,
+  innerDests: readonly string[],
+): Promise<CheckoutRemoval> => {
   const present = await checkoutExists(dest);
   if (!present) {
     return { removedCheckout: false, warning: MISSING_CHECKOUT_WARNING };
   }
   assertInsideSources(home, dest);
-  await rm(dest, { force: true, recursive: true });
+  // A symlink at `dest` is removed as itself, whatever lies behind it.
+  const kept = (await isRealDirectory(dest)) === true ? await keptPathsIn(dest, innerDests) : [];
+  await (kept.length > 0 ? removeAround(dest, kept) : rm(dest, { force: true, recursive: true }));
   await pruneEmptyParents(home, dirname(dest));
   return { removedCheckout: true };
 };
@@ -214,22 +222,27 @@ const dropRefEntries = async (home: RefsHome, key: RefKey): Promise<void> => {
   await writeState(home, updatedState);
 };
 
-// Accepted cross-command race: a `refs sync` that resolved its targets from config BEFORE this
-// removal can acquire the ref lock right after the checkout deletion below, re-clone from its
-// stale context, and write state for a ref no longer in config. Worst case is an orphaned
-// checkout plus a stale state entry — no data loss, no containment escape; `refs doctor`'s orphan
-// check reports the leftover and state is self-healing by design. Full cross-command
-// transactionality was deliberately not a design goal for this local single-user tool.
+/** Where the checkouts of other configured refs that lie inside `key`'s belong. */
+const innerCheckouts = (home: RefsHome, config: Config, key: RefKey): string[] =>
+  refsInside(config, key).map((inner) => checkoutPath(home, inner));
+
+// The entry is dropped before the ref lock is released, so whoever waits for that lock next finds
+// the ref either whole or gone, unless the removal failed and said so. `refs sync` relies on it: it
+// looks the ref up again once it holds the lock (`sync-checkout.ts`), and a gap here would let it
+// clone a ref that is being removed. Ref lock first, home lock inside it, is the only order in the
+// CLI (`edit-ref.ts` nests them too): nothing takes a ref lock while holding the home lock, so the
+// two cannot wait for each other.
 const runRemove = async (ctx: CliContext, query: string): Promise<RemoveResult> => {
   const home = resolveHome(ctx.env);
   const config = await readConfig(home);
   const key = matchRefKey(config, query);
   const dest = checkoutPath(home, key);
 
-  const { removedCheckout, warning } = await withLock(home, refLockName(key), () =>
-    removeCheckout(home, dest),
-  );
-  await withLock(home, 'home', () => dropRefEntries(home, key));
+  const { removedCheckout, warning } = await withLock(home, refLockName(key), async () => {
+    const removal = await removeCheckout(home, dest, innerCheckouts(home, config, key));
+    await withLock(home, 'home', () => dropRefEntries(home, key));
+    return removal;
+  });
 
   return { data: { key, removed_checkout: removedCheckout }, warnings: warningsFor(warning) };
 };
